@@ -4,7 +4,7 @@
 use super::arm::{arm_range, degrees, ArmLoad, Sweep};
 use super::body::{body_measures, BodyMeasures};
 use super::description::{Description, Equipment, Group, Ordered, Parameter, ParameterKind};
-use super::input::Values;
+use super::input::{Invalid, Values};
 use super::range::ExerciseRange;
 use super::{ExerciseModel, LibraryError};
 use crate::biomech::{Body, FrameCount, Joint, Metres, Point, G};
@@ -53,6 +53,16 @@ impl ExerciseModel for TricepsPushdown {
                         default: Some(20.0),
                     },
                 },
+                // The usual pushdown is two hands on a bar or rope; each arm
+                // takes its share of the stack (66-c2, owner).
+                Parameter {
+                    key: "hands",
+                    group: Group::Load,
+                    kind: ParameterKind::Choice {
+                        options: &["one", "two"],
+                        default: Some("two"),
+                    },
+                },
             ],
             pairs: &[Ordered {
                 low: "elbow_extended_deg",
@@ -82,9 +92,15 @@ impl ExerciseModel for TricepsPushdown {
             x: Metres(settings.require("pulley_ahead_m")?),
             y: Metres(settings.require("pulley_height_m")?),
         };
+        // One arm's cable: the stack's weight shared by the hands on it.
+        let hands = match settings.choice("hands") {
+            Some("one") => 1.0,
+            Some("two") => 2.0,
+            _ => return Err(Invalid { field: "hands" }.into()),
+        };
         let load = ArmLoad::Cable {
             pulley,
-            tension_n: settings.require("stack_kg")? * G,
+            tension_n: settings.require("stack_kg")? * G / hands,
         };
         Ok(arm_range(
             body,

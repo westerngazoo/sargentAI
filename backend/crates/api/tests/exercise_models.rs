@@ -567,7 +567,8 @@ async fn an_arm_range_serves_the_elbow_and_shoulder(pool: PgPool) {
     assert_eq!(
         body["settings"],
         json!({"upper_arm_deg": 0.0, "elbow_extended_deg": 5.0, "elbow_flexed_deg": 100.0,
-               "pulley_height_m": 2.2, "pulley_ahead_m": 0.1, "stack_kg": 20.0})
+               "pulley_height_m": 2.2, "pulley_ahead_m": 0.1, "stack_kg": 20.0,
+               "hands": "two"})
     );
     let frame = &body["frames"][0];
     let joints: Vec<&str> = frame["moments"]

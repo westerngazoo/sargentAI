@@ -479,7 +479,7 @@ hand COM distance`. Both are stated in the result.
 **Triceps pushdown (`triceps_pushdown`, cable).**
 - Tree: as the curl.
 - Loads: the segment `Weight`s, and a `Cable` from the hand COM to the
-  pulley, with tension `stack_kg · 9.81`.
+  pulley, with one arm's tension `stack_kg · 9.81 / hands` (66-c2).
 - Parameters:
   - `upper_arm_deg` (motion, −30..=30, default 0);
   - `elbow_extended_deg < elbow_flexed_deg` (motion, `0..=40` and
@@ -491,7 +491,9 @@ hand COM distance`. Both are stated in the result.
     upright uses, so "my body" moves the cable's angle too);
   - `pulley_ahead_m` (machine, −0.3..=0.8, default 0.10, ahead of the
     shoulder);
-  - `stack_kg` (load, 0..=100, default 20).
+  - `stack_kg` (load, 0..=100, default 20);
+  - `hands` (load, `one | two`, default `two`): the usual pushdown is two
+    hands on a bar or rope, each arm taking `stack / hands` (owner, 66-c2).
 - Reported: elbow and shoulder.
 - Nudged: the grip point (±0.02 m).
 - Oracles:
@@ -771,6 +773,7 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
 - 2026-11-21 — revision 4: the architect's ACCEPT; its five text minors applied (§11).
 - 2026-11-21 — Accepted by the owner; OQ-C and OQ-D answered.
 - 2026-11-22 — §2.3.1 revised after the architect's review of PR #197: body measures are served with unit, bounds, step and standard value; the range restates the body it ran on (`body`, with sources), replacing `table_lengths`; the citation quotes the paper's "(horizontal)" and states the from-vertical reading as an inference; §2.3 points to §2.3.1.
+- 2026-11-30 — 66-c2 (owner, option (a) of the open question in the 66-c entry): the pushdown gains `hands` (`one | two`, default `two`, a load control). One arm's cable pulls with `stack_kg·g / hands`, so two hands on 40 kg equal one hand on 20 kg at every frame. The moments stay one arm's (`OneArm`). The oracles with a literal state `hands: one`.
 - 2026-11-30 — 66-c as built (owner approved the outline, and SPEC-0067 right after it):
   - **One arm.** Both exercises carry one arm's segments and one dumbbell or one handle, so `T = stack_kg · 9.81` is one hand's cable. Stated as `Assumption::OneArm`.
   - Both place the shoulder at the lifter's upright height (ankle height + shank + thigh + trunk), the curl included, so the frames draw from the floor. The pulley's `pulley_ahead_m` is measured from the shoulder, and `pulley_height_m` from the floor.
