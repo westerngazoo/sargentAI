@@ -347,14 +347,14 @@ fn body_moment_about(j: Joint, body: &Body, p: &Posture) -> NewtonMetres {
     body_moment(j, body, p).unwrap_or_else(|e| panic!("kernel refused: {e}"))
 }
 
-/// The squat tree's orientation (SPEC-0066 §2.1.3) as the hand sums read it:
-/// the raw coordinate sum flips sign at the knee on the zig-zag chain.
 /// `j`'s point on a squat posture, which has every joint but the elbow.
 fn at(p: &Posture, j: Joint) -> Point {
     p.at(j)
         .unwrap_or_else(|| panic!("{j:?} has no point on a squat posture"))
 }
 
+/// The squat tree's orientation (SPEC-0066 §2.1.3) as the hand sums read it:
+/// the raw coordinate sum flips sign at the knee on the zig-zag chain.
 fn hand_sign(j: Joint) -> f64 {
     if j == Joint::Knee {
         -1.0
@@ -1227,7 +1227,7 @@ fn the_result_is_four_joints_in_order_each_attributed_to_its_group() {
 
 /// Every [`Assumption`], behind an exhaustive `match` (see
 /// [`every_output_value_as_json`]).
-fn every_assumption() -> [Assumption; 20] {
+fn every_assumption() -> [Assumption; 21] {
     [
         Assumption::SagittalPlane,
         Assumption::QuasiStatic,
@@ -1255,6 +1255,7 @@ fn every_assumption() -> [Assumption; 20] {
         Assumption::OneArm,
         Assumption::GripAtHandCom,
         Assumption::InterpolatedMotion,
+        Assumption::GenericCableStation,
     ]
     .map(|a| match a {
         Assumption::SagittalPlane
@@ -1274,7 +1275,8 @@ fn every_assumption() -> [Assumption; 20] {
         | Assumption::BalanceNotModelled
         | Assumption::OneArm
         | Assumption::GripAtHandCom
-        | Assumption::InterpolatedMotion => a,
+        | Assumption::InterpolatedMotion
+        | Assumption::GenericCableStation => a,
     })
 }
 

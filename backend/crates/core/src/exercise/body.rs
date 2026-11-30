@@ -6,7 +6,7 @@
 use serde::Serialize;
 
 use super::input::Invalid;
-use crate::biomech::{Dorsiflexion, MeasuredLengths, Metres};
+use crate::biomech::{Body, Dorsiflexion, MeasuredLengths, Metres};
 
 /// The standard body's weight-bearing ankle dorsiflexion, degrees.
 ///
@@ -130,17 +130,39 @@ impl BodyMeasures {
     }
 }
 
-/// A length a range ran on: measured when the request gave `key`, the
-/// table's otherwise.
-pub(super) fn used_length(measures: &BodyMeasures, key: &'static str, value: f64) -> UsedMeasure {
-    UsedMeasure {
-        key,
-        value,
-        source: if measures.get(key).is_some() {
-            Source::Measured
-        } else {
-            Source::Table
-        },
+/// The lengths among `keys` that a range ran on, in order: each as the body
+/// was scaled, measured when the request gave it, the table's otherwise.
+/// Keys that are not lengths (`dorsiflexion_deg`) are skipped.
+pub(super) fn used_lengths(
+    body: &Body,
+    measures: &BodyMeasures,
+    keys: &[&'static str],
+) -> Vec<UsedMeasure> {
+    keys.iter()
+        .filter_map(|&key| {
+            length_of(body, key).map(|value| UsedMeasure {
+                key,
+                value,
+                source: if measures.get(key).is_some() {
+                    Source::Measured
+                } else {
+                    Source::Table
+                },
+            })
+        })
+        .collect()
+}
+
+/// The scaled body's length for a length key; the inverse of
+/// [`BodyMeasures::lengths`].
+fn length_of(body: &Body, key: &str) -> Option<f64> {
+    match key {
+        "thigh" => Some(body.thigh()),
+        "shank" => Some(body.shank()),
+        "trunk" => Some(body.trunk()),
+        "upper_arm" => Some(body.upper_arm()),
+        "forearm" => Some(body.forearm()),
+        _ => None,
     }
 }
 

@@ -369,15 +369,19 @@ fn a_cable_s_moment_follows_its_direction_and_passes_the_cross_check() {
 }
 
 /// The world origin is the root's centre: a cable on a tree rooted away from
-/// the origin pulls toward the pulley's posture coordinates, not toward the
-/// pulley shifted by the root.
+/// the origin, in both `x` and `y`, pulls toward the pulley's posture
+/// coordinates. Rooted at `(0.5, 1.4)`, attached at `(0.8, 1.4)`, the pulley
+/// at `(0.8, 0.4)` straight below: `−0.3·T`. Without the shift the cable would
+/// pull toward `(0.8, 0.4)` read from the root, about `+0.19·T`; without only
+/// the `x` shift, about `−0.27·T`. Both fail.
 #[test]
 fn a_cable_s_pulley_is_in_posture_coordinates() {
+    let tension = 50.0;
     let mut tree = PlanarTree::new();
-    let root = tree.link(None, pt(0.0, 1.4));
+    let root = tree.link(None, pt(0.5, 1.4));
     tree.report(root, Joint::Shoulder, Side::Anatomical);
-    tree.cable(root, pt(0.3, 1.4), pt(0.3, 2.4), 50.0);
+    tree.cable(root, pt(0.8, 1.4), pt(0.8, 0.4), tension);
     let got = moments(&tree).unwrap_or_else(|e| panic!("{e}"));
     let shoulder = moment_of(&got, Joint::Shoulder).unwrap_or_else(|e| panic!("{e}"));
-    assert!((shoulder.0 - 0.3 * 50.0).abs() <= 1e-9, "{}", shoulder.0);
+    assert!((shoulder.0 + 0.3 * tension).abs() <= 1e-9, "{}", shoulder.0);
 }

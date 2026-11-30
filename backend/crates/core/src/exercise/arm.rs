@@ -2,22 +2,25 @@
 //! at a fixed shoulder, its posture at an upper-arm and an elbow angle, its
 //! tree on the kernel, and the range that sweeps the elbow.
 //!
-//! The lifter faces `+x`, `y` up, the shoulder at its upright height (ankle
-//! height + shank + thigh + trunk, the segment sums the squat's upright uses),
-//! so "my body" moves where a pulley pulls from.
+//! The lifter faces `+x`, `y` up from the floor, `x = 0` at the shoulder (the
+//! squat's `x = 0` is the mid-foot), the shoulder at its upright height
+//! (ankle height + shank + thigh + trunk, the segment sums the squat's upright
+//! uses), so "my body" moves where a pulley pulls from.
 
-use super::body::{used_length, BodyMeasures, UsedMeasure};
+use super::body::{used_lengths, BodyMeasures};
 use super::description::{Group, Parameter, ParameterKind};
-use super::input::{Invalid, Values};
+use super::input::Values;
 use super::range::{End, ExerciseRange, Frame, NamedAngle, NamedPoint, NamedSpread};
 use crate::biomech::kernel::{moment_of, moments, PlanarTree, Side};
 use crate::biomech::{
-    Assumption, Body, FrameCount, Joint, JointMoment, KernelError, Metres, NewtonMetres, Point,
-    Root, WINTER,
+    along, Assumption, Body, FrameCount, Joint, JointMoment, KernelError, Metres, NewtonMetres,
+    Point, Root, COM_PLACEMENT_SPREAD_M, WINTER,
 };
 
-/// The grip's placement spread along the hand, metres (SPEC-0066 §2.5).
-const GRIP_SPREAD_M: f64 = 0.02;
+/// The grip's placement spread along the hand, metres (SPEC-0066 §2.5). The
+/// grip sits at the hand's centre of mass, a placement of that kind, so it
+/// takes SPEC-0045 §2.8's centre-of-mass spread (SPEC-0066 §2.3).
+const GRIP_SPREAD_M: f64 = COM_PLACEMENT_SPREAD_M;
 
 /// What every arm frame's numbers hold under.
 const FRAME_ASSUMPTIONS: [Assumption; 9] = [
@@ -82,13 +85,14 @@ pub(super) fn shoulder_height(body: &Body) -> f64 {
 
 /// The arm's range: every frame's points, angles, the elbow's and the
 /// shoulder's moments with the grip's spread, and what they hold under.
+/// `body_keys` are the description's body measures, restated as used.
 ///
 /// # Errors
 ///
 /// [`KernelError`] when a moment's two derivations disagree.
 pub(super) fn arm_range(
     body: &Body,
-    measures: &BodyMeasures,
+    (measures, body_keys): (&BodyMeasures, &[&'static str]),
     settings: &Values,
     frames: FrameCount,
     sweep: Sweep,
@@ -111,8 +115,14 @@ pub(super) fn arm_range(
             name: "grip_placement",
             metres: Metres(GRIP_SPREAD_M),
         }],
-        body: used_body(body, measures),
-        assumptions: vec![Assumption::InterpolatedMotion],
+        body: used_lengths(body, measures, body_keys),
+        assumptions: match load {
+            ArmLoad::Dumbbell { .. } => vec![Assumption::InterpolatedMotion],
+            ArmLoad::Cable { .. } => vec![
+                Assumption::InterpolatedMotion,
+                Assumption::GenericCableStation,
+            ],
+        },
     })
 }
 
@@ -200,11 +210,11 @@ fn arm_moments(
     let mut tree = PlanarTree::new();
     let shoulder = tree.link(None, p.shoulder);
     tree.report(shoulder, Joint::Shoulder, Side::Anatomical);
-    let upper_com = lerp(p.shoulder, p.elbow, WINTER.upper_arm.com_from_proximal);
+    let upper_com = along(p.shoulder, p.elbow, WINTER.upper_arm.com_from_proximal);
     tree.weight(shoulder, upper_com, body.mass_of(&WINTER.upper_arm));
     let elbow = tree.link(Some(shoulder), p.elbow);
     tree.report(elbow, Joint::Elbow, Side::Anatomical);
-    let forearm_com = lerp(p.elbow, p.wrist, WINTER.forearm.com_from_proximal);
+    let forearm_com = along(p.elbow, p.wrist, WINTER.forearm.com_from_proximal);
     tree.weight(elbow, forearm_com, body.mass_of(&WINTER.forearm));
     tree.weight(elbow, p.hand, body.mass_of(&WINTER.hand));
     match load {
@@ -233,29 +243,8 @@ pub(super) fn degrees(key: &'static str, min: f64, max: f64, default: f64) -> Pa
     }
 }
 
-/// The validated number for `key`: absent only when `settings` were not
-/// validated against this description, a programming error.
-pub(super) fn setting(settings: &Values, key: &'static str) -> Result<f64, Invalid> {
-    settings.number(key).ok_or(Invalid { field: key })
-}
-
-/// The arm the range ran on: each length measured or from the table.
-fn used_body(body: &Body, measures: &BodyMeasures) -> Vec<UsedMeasure> {
-    vec![
-        used_length(measures, "upper_arm", body.upper_arm()),
-        used_length(measures, "forearm", body.forearm()),
-    ]
-}
-
 fn ahead(from: Point, (dx, dy): (f64, f64), length: f64) -> Point {
     pt(from.x.0 + dx * length, from.y.0 + dy * length)
-}
-
-fn lerp(a: Point, b: Point, fraction: f64) -> Point {
-    pt(
-        a.x.0 + fraction * (b.x.0 - a.x.0),
-        a.y.0 + fraction * (b.y.0 - a.y.0),
-    )
 }
 
 fn pt(x: f64, y: f64) -> Point {

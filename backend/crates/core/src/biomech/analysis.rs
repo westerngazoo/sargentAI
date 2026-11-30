@@ -192,6 +192,11 @@ pub enum Assumption {
     /// linearly in degrees: the frames are a family of postures under this
     /// convention, not an observed rep (SPEC-0066 §2.5).
     InterpolatedMotion,
+    /// The cable station is generic, not a specific machine: the pulley's
+    /// position defaults are illustrative, and the tension is the stack's
+    /// weight, a 1:1 pulley without friction (a 2:1 station halves it)
+    /// (R-0066 AC3, OQ-A).
+    GenericCableStation,
 }
 
 /// A point a model's tree is rooted at and holds fixed (SPEC-0066 §2.5).

@@ -691,7 +691,7 @@ backend/crates/core/src/exercise/
   input.rs        Input, validate()                                           [66-b1]
   range.rs        ExerciseRange, End, Frame, named points, reactions          [66-b1]
   back_squat.rs                                                               [66-b1]
-  curl.rs, pushdown.rs                                                        [66-c]
+  arm.rs (the shared arm), curl.rs, pushdown.rs                               [66-c]
   pulldown.rs                                                                 [66-d]
   guided.rs (rail frame, leg solve, platform force), leg_press.rs, hack_squat.rs [66-e]
 backend/crates/api/src/exercise_models/  handlers.rs (+ list row), request.rs [66-b2]
@@ -775,7 +775,13 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
   - The grip spread is `grip_placement` (0.02 m). Each joint's `uncertainty` is the larger moment change at the two grip corners.
   - Frame points: `shoulder`, `elbow`, `wrist`, `hand` (the hand's COM), then `dumbbell` (at the grip) or `pulley`. Angles: `upper_arm` and `elbow_flexion`.
   - `aliases` is `#[serde(skip)]`: the plan's matching names are never served (owner, after PR #198's review).
-  - Size: about 560 production lines and 590 test lines, above the ~400 estimated. Kept as one PR because the cable and the arm joints have no use without the two models; split into separate commits.
+  - Size: about 580 production lines and 700 test lines, above the ~400 estimated. A curl-first PR was possible (the curl needs the arm joints, not the cable). It was kept as one PR because the shared arm (`exercise/arm.rs`) is justified only by its two callers and is better judged with both in view (architect review of PR #199). Split into commits.
+  - **The pushdown's body measures include `thigh`, `shank` and `trunk`:** they place the shoulder, and so the cable's angle. The curl's are only `upper_arm` and `forearm`: there the legs and trunk move only the drawing. Each model's measures are one `BODY` list, used by its description and by the restated body (`used_lengths`).
+  - **`GenericCableStation`** on the pushdown's range: the pulley's defaults are illustrative and `T = stack_kg·g` is a 1:1 pulley without friction; a 2:1 station halves it (R-0066 AC3, OQ-A). A `pulley_ratio` setting is left for a later slice.
+  - The grip spread reuses SPEC-0045 §2.8's centre-of-mass spread (0.02 m): the grip sits at the hand's centre of mass.
+  - A pulley at the grip has no line of action and garust gives it no force; a pulley below the grip is computed as it is (the flexors resist). Both are documented on the model, not rejected.
+  - §2.3's per-model `tree_at` was not added: every §2.5 oracle posture is reached through the settings, so the oracles go through `range()`, and closed forms check every frame of the default ranges and every parameter at both ends. 66-d's straight-horizontal arm is not reachable through settings and will need `tree_at`.
+  - **Open for the owner before SPEC-0067 puts the pushdown in a plan:** the usual pushdown is two-handed, and this model is one arm. Either name it one-armed, or add a `hands: one | two` choice that halves `T` per arm.
 - 2026-11-22 — 66-b2b as built (owner approved the outline):
   - The list row carries `name_es` and `name_en`, not one `name`: the description already holds both, and the app picks by its language.
   - All three routes need a session; `401` comes before `404`, and `404` before the body is validated (a body that does not parse still gets the `404`).

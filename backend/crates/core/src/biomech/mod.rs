@@ -68,8 +68,9 @@ pub use squat::{
 };
 
 /// Standard gravity, m·s⁻². One constant for the whole model (SPEC-0045 §2.2):
-/// `kernel` hands it to garust as each weight's gravity vector, and the API's
-/// lever arithmetic uses it for the bar's term. The balance solve needs no
+/// `kernel` hands it to garust as each weight's gravity vector, the API's
+/// lever arithmetic uses it for the bar's term, and the pushdown turns its
+/// stack into a cable's tension with it. The balance solve needs no
 /// `g`: it balances `Σ m·x`.
 pub const G: f64 = 9.81;
 
@@ -214,7 +215,7 @@ impl Posture {
 /// The point `fraction` of the way from `a` to `b`. Extrapolates beyond `b`
 /// for `fraction > 1` — which is how the head & neck COM is placed on the
 /// trunk line beyond the shoulder (SPEC-0045 §2.4.2).
-pub(super) fn along(a: Point, b: Point, fraction: f64) -> Point {
+pub(crate) fn along(a: Point, b: Point, fraction: f64) -> Point {
     Point {
         x: Metres(a.x.0 + fraction * (b.x.0 - a.x.0)),
         y: Metres(a.y.0 + fraction * (b.y.0 - a.y.0)),
