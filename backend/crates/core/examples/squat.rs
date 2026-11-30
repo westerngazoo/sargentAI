@@ -471,6 +471,8 @@ fn label(joint: Joint) -> &'static str {
         Joint::Knee => "knee",
         Joint::Ankle => "ankle",
         Joint::Lumbar => "L5/S1",
+        Joint::Elbow => "elbow",
+        Joint::Shoulder => "shoulder",
     }
 }
 

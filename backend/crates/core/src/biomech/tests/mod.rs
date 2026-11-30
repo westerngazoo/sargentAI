@@ -31,7 +31,7 @@ use crate::biomech::ChainSegment::{Arms, HeadNeck, Pelvis, Shank, Thigh, ThoraxA
 use crate::biomech::{
     analyse_baseline, baseline, baseline_mechanics, body_moment, scale, Assumption, Baseline, Body,
     ChainSegment, Dorsiflexion, Joint, Load, LoadBasis, MeasuredLengths, Mechanics, Metres, Point,
-    Position, Posture, Rejection, ResistingGroup, Segment, Unknown, Verification,
+    Position, Posture, Rejection, ResistingGroup, Root, Segment, Unknown, Verification,
     COM_PLACEMENT_SPREAD_M, L5S1_PLACEMENT_SPREAD_M, L5S1_UP_THE_TRUNK, WINTER,
     WINTER_VERIFICATION,
 };
@@ -349,6 +349,12 @@ fn body_moment_about(j: Joint, body: &Body, p: &Posture) -> NewtonMetres {
 
 /// The squat tree's orientation (SPEC-0066 §2.1.3) as the hand sums read it:
 /// the raw coordinate sum flips sign at the knee on the zig-zag chain.
+/// `j`'s point on a squat posture, which has every joint but the elbow.
+fn at(p: &Posture, j: Joint) -> Point {
+    p.at(j)
+        .unwrap_or_else(|| panic!("{j:?} has no point on a squat posture"))
+}
+
 fn hand_sign(j: Joint) -> f64 {
     if j == Joint::Knee {
         -1.0
@@ -600,7 +606,7 @@ fn the_body_share_plus_the_load_term_is_the_moment() {
         let p = solved(&body, bar_kg, REACHES_PARALLEL);
         for j in [Joint::Hip, Joint::Knee, Joint::Ankle, Joint::Lumbar] {
             let load = p.load.map_or(0.0, |l| {
-                hand_sign(j) * l.kg.get() * G * (l.at.x.0 - p.at(j).x.0)
+                hand_sign(j) * l.kg.get() * G * (l.at.x.0 - at(&p, j).x.0)
             });
             let what = format!("{j:?}, bar {bar_kg:?}");
             assert_close(
@@ -1219,32 +1225,10 @@ fn the_result_is_four_joints_in_order_each_attributed_to_its_group() {
     );
 }
 
-/// Every value the output namespace can take, serialized. Built behind
-/// exhaustive `match`es so a new variant cannot skip the AC14 check by being
-/// forgotten — a single sampled result would never see `BodyweightOnly`, the
-/// conditional assumptions, or any `Rejection` at all.
-fn every_output_value_as_json() -> String {
-    let groups = [
-        ResistingGroup::HipExtensors,
-        ResistingGroup::HipFlexors,
-        ResistingGroup::KneeExtensors,
-        ResistingGroup::KneeFlexors,
-        ResistingGroup::PlantarFlexors,
-        ResistingGroup::Dorsiflexors,
-        ResistingGroup::SpinalErectors,
-        ResistingGroup::Abdominals,
-    ]
-    .map(|g| match g {
-        ResistingGroup::HipExtensors
-        | ResistingGroup::HipFlexors
-        | ResistingGroup::KneeExtensors
-        | ResistingGroup::KneeFlexors
-        | ResistingGroup::PlantarFlexors
-        | ResistingGroup::Dorsiflexors
-        | ResistingGroup::SpinalErectors
-        | ResistingGroup::Abdominals => g,
-    });
-    let assumptions = [
+/// Every [`Assumption`], behind an exhaustive `match` (see
+/// [`every_output_value_as_json`]).
+fn every_assumption() -> [Assumption; 20] {
+    [
         Assumption::SagittalPlane,
         Assumption::QuasiStatic,
         Assumption::RigidSegments,
@@ -1266,6 +1250,11 @@ fn every_output_value_as_json() -> String {
         Assumption::StraightBodyUpright,
         Assumption::JointsAdvanceTogether,
         Assumption::StandardDorsiflexion,
+        Assumption::FixedRoot { at: Root::Shoulder },
+        Assumption::BalanceNotModelled,
+        Assumption::OneArm,
+        Assumption::GripAtHandCom,
+        Assumption::InterpolatedMotion,
     ]
     .map(|a| match a {
         Assumption::SagittalPlane
@@ -1280,8 +1269,49 @@ fn every_output_value_as_json() -> String {
         | Assumption::BodyFatIgnored
         | Assumption::StraightBodyUpright
         | Assumption::JointsAdvanceTogether
-        | Assumption::StandardDorsiflexion => a,
+        | Assumption::StandardDorsiflexion
+        | Assumption::FixedRoot { .. }
+        | Assumption::BalanceNotModelled
+        | Assumption::OneArm
+        | Assumption::GripAtHandCom
+        | Assumption::InterpolatedMotion => a,
+    })
+}
+
+/// Every value the output namespace can take, serialized. Built behind
+/// exhaustive `match`es so a new variant cannot skip the AC14 check by being
+/// forgotten — a single sampled result would never see `BodyweightOnly`, the
+/// conditional assumptions, or any `Rejection` at all.
+fn every_output_value_as_json() -> String {
+    let groups = [
+        ResistingGroup::HipExtensors,
+        ResistingGroup::HipFlexors,
+        ResistingGroup::KneeExtensors,
+        ResistingGroup::KneeFlexors,
+        ResistingGroup::PlantarFlexors,
+        ResistingGroup::Dorsiflexors,
+        ResistingGroup::SpinalErectors,
+        ResistingGroup::Abdominals,
+        ResistingGroup::ElbowExtensors,
+        ResistingGroup::ElbowFlexors,
+        ResistingGroup::ShoulderExtensors,
+        ResistingGroup::ShoulderFlexors,
+    ]
+    .map(|g| match g {
+        ResistingGroup::HipExtensors
+        | ResistingGroup::HipFlexors
+        | ResistingGroup::KneeExtensors
+        | ResistingGroup::KneeFlexors
+        | ResistingGroup::PlantarFlexors
+        | ResistingGroup::Dorsiflexors
+        | ResistingGroup::SpinalErectors
+        | ResistingGroup::Abdominals
+        | ResistingGroup::ElbowExtensors
+        | ResistingGroup::ElbowFlexors
+        | ResistingGroup::ShoulderExtensors
+        | ResistingGroup::ShoulderFlexors => g,
     });
+    let assumptions = every_assumption();
     let rejections = [
         Rejection::DoesNotBalance {
             unknown: Unknown::TrunkAngle,
@@ -1483,7 +1513,7 @@ fn each_joint_carries_exactly_its_load_side() {
             let joint_x = if j == Joint::Lumbar {
                 along(p.hip, p.shoulder, L5S1_UP_THE_TRUNK).x.0
             } else {
-                p.at(j).x.0
+                at(&p, j).x.0
             };
             assert_close(
                 moment_about(j, &body, &p).0,
@@ -1508,11 +1538,13 @@ fn each_joint_carries_exactly_its_load_side() {
 #[test]
 fn posture_at_returns_the_joints_and_places_l5s1_by_convention() {
     let p = thirty_degrees(None);
-    assert_eq!(p.at(Joint::Ankle), p.ankle);
-    assert_eq!(p.at(Joint::Knee), p.knee);
-    assert_eq!(p.at(Joint::Hip), p.hip);
+    assert_eq!(p.at(Joint::Ankle), Some(p.ankle));
+    assert_eq!(p.at(Joint::Knee), Some(p.knee));
+    assert_eq!(p.at(Joint::Hip), Some(p.hip));
+    assert_eq!(p.at(Joint::Shoulder), Some(p.shoulder));
+    assert_eq!(p.at(Joint::Elbow), None, "the squat's arms have no elbow");
     assert_point_close(
-        p.at(Joint::Lumbar),
+        at(&p, Joint::Lumbar),
         along(p.hip, p.shoulder, L5S1_UP_THE_TRUNK),
         1e-9,
         "L5/S1",
