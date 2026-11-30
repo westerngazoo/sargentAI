@@ -1,7 +1,7 @@
 # SPEC-0067 — The interactive exercise model
 
-- **Status:** Draft, revision 2 (architect review §9 applied; owner decisions
-  pending in §5)
+- **Status:** Draft, revision 3 (architect review §9 and re-review applied;
+  architect: no further review needed; owner decisions pending in §5)
 - **Realizes:** R-0067 (Accepted 2026-11-21)
 - **Author:** Claude (main session), for owner review
 - **Created:** 2026-11-30
@@ -84,7 +84,9 @@ The three exercises:
 | Dumbbell curl | segments `shoulder–elbow`, `elbow–wrist`, `wrist–hand` | `dumbbell` (weight) | false |
 | Triceps pushdown | the same segments, cable `hand–pulley` | `pulley` (pulley) | false |
 
-The curl and the pushdown have no floor because only the arm is drawn.
+The curl and the pushdown have no floor because only the arm is drawn. A
+marker whose point is missing from a frame is not drawn in that frame (the
+squat's `bar` without a load).
 
 **The standard bodies.** `GET /standard-bodies` (behind a session) returns:
 
@@ -96,8 +98,10 @@ The curl and the pushdown have no floor because only the arm is drawn.
     {"id": "standard_162", "name_es": "Cuerpo estándar 1.62 m", "name_en": "Standard body 1.62 m",
      "height_m": 1.62, "mass_kg": 60.0}
   ],
-  "height_m": {"unit": "m", "min": 1.40, "max": 2.10, "step": 0.01},
-  "mass_kg":  {"unit": "kg", "min": 40.0, "max": 150.0, "step": 0.5}
+  "height_m": {"name_es": "Estatura", "name_en": "Height", "unit": "m",
+               "min": 1.40, "max": 2.10, "step": 0.01},
+  "mass_kg":  {"name_es": "Masa", "name_en": "Mass", "unit": "kg",
+               "min": 40.0, "max": 150.0, "step": 0.5}
 }
 ```
 
@@ -115,7 +119,9 @@ The curl and the pushdown have no floor because only the arm is drawn.
   description (SPEC-0066 §2.3.1).
 
 **Which control limits a refusal.** `End::Stopped` and `End::Rejected` gain
-`limiting: Option<&'static str>`, a key of the exercise's description.
+`limiting_control: Option<&'static str>`, a key of the exercise's
+description. It is named apart from the squat reason's own `limiting` (a
+joint, `"ankle"`) so a client cannot read the wrong one.
 
 - **One case:** the squat's `DepthNotReachable { limiting: Ankle }` →
   `dorsiflexion_deg`. The reason carries the needed and available degrees,
@@ -125,8 +131,8 @@ The curl and the pushdown have no floor because only the arm is drawn.
   needed, too much dorsiflexion: SPEC-0045 §2.6.1). Naming a control there
   would be a guess. R-0067 AC8 is amended to "and, when the model can name
   one, which control limits it" (§5 OQ-E).
-- **Well-formedness:** a test holds every `limiting` to a key of its own
-  description. Parameter keys and body-measure keys are disjoint.
+- **Well-formedness:** a test holds every `limiting_control` to a key of
+  its own description. Parameter keys and body-measure keys are disjoint.
 
 **The squat's arms, stated.** The squat check's caveat about where the arms
 go (R-0059 AC5) is computed in the app today. Here every caveat comes from
@@ -163,8 +169,8 @@ point the check can move onto the library endpoint (R-0066 AC10). SPEC-0066
     names, group, range, step and default.
   - Also parsed: the body measures, pairs, angle names and figure.
 - `domain/model_range.dart`: the range.
-  - `End` is a sealed `Complete | Stopped(reached, reason, limiting?) |
-    Rejected(reason, limiting?) | UnknownEnd(kind)`.
+  - `End` is a sealed `Complete | Stopped(reached, reason, limitingControl?) |
+    Rejected(reason, limitingControl?) | UnknownEnd(kind)`.
   - Frames carry named points, angles and moments (`joint`, `resisting`,
     `moment`, `uncertainty`, kept as wire strings with a catalogue lookup).
   - Also parsed: settings, spreads, the used body (`key`, `value`, `source`)
@@ -178,9 +184,10 @@ point the check can move onto the library endpoint (R-0066 AC10). SPEC-0066
     a dot;
   - an unknown control kind or group drops that control, and the screen
     keeps the rest;
-  - a parameter whose `default` is null is shown disabled with "necesita una
-    versión más nueva de la app": never started at `min`, which would invent
-    an uncited default.
+  - a parameter whose `default` is null, shown or dropped, makes the whole
+    model unavailable ("necesita una versión más nueva de la app"), and no
+    request is sent. The server requires that value, and starting it at
+    `min` would invent an uncited default.
   - The squat check's `Joint.fromWire` throws on unknown tokens and is not
     reused.
 
@@ -207,13 +214,27 @@ point the check can move onto the library endpoint (R-0066 AC10). SPEC-0066
     it follows height.
   - Moving it sets the measure. Its reset removes the key, back to `table`.
   - Dorsiflexion's default is its served `standard`.
+- **Opening (`open(entry)`, the reading of AC1):**
+  - From *Modelos* or Física, the screen resumes this exercise's session
+    state when there is one, and otherwise starts on the first standard
+    body (`standard_175`) with every default. A fresh open is always the
+    standard body, and a resumed one says which body it is in the header.
+  - From the squat check (§5 OQ-F), the entry overwrites the state with the
+    body OQ-F chooses and the check's load as `bar_kg`.
+  - That entry, in the squat check's own code, is the one place that knows
+    `back_squat` and `bar_kg`: the one exercise-specific bridge, named
+    here.
 - **Body choice.** `useBody(choice)` sets height, mass and (for *mine*) the
   session dorsiflexion. It clears `measures`, because a measure set on one
   body is not the other body's. The motion, machine and load values are
   kept.
-- **Editing *Cuerpo* on a standard body** keeps the header's name and adds
-  *modificado* (AC1). The AC12 line then reads "longitudes no medidas: de
-  tabla".
+- ***modificado*** is derived: it is shown while any *Cuerpo* input differs
+  from the chosen body's base (its height, mass and, for *mine*, the session
+  dorsiflexion; no set measure). A reset that restores the base clears it.
+  The header keeps the body's name and adds *modificado* (AC1), for any
+  body. While a standard body is modified, the standard-body caveat stays,
+  and the table line from `body[].source` names which lengths are still
+  the table's. No other caveat line changes.
 - **Resets (AC5):**
   - a control's reset restores its default (*Cuerpo*: the chosen body's
     value, or unset for a length);
@@ -273,7 +294,7 @@ class ModelState {
   final ModelDescription? description;
   final ModelInputs inputs;
   final ModelRange? range;      // the newest answer drawn
-  final ModelRange? baseline;   // the answer drawn when the current gesture began
+  final ModelRange? baseline;   // the answer to the previous gesture's last request
   final bool inFlight;
   final bool offline;
 }
@@ -305,9 +326,14 @@ class ModelState {
 - the served links: segments in ink, cables dashed;
 - markers, fixed-size;
 - the floor line when `floor`.
-- **Scale:** fixed by the first answer for the chosen body, so a taller body
-  draws taller ("and if…?"). It only grows when a later answer leaves the
-  box. It is reset by a body switch.
+- **Scale:** fixed once per screen at the first answer, with headroom for
+  the tallest body. The box is scaled about its anchor (the floor when
+  `floor`, else the tree's root point) by `height_m.max / current height`,
+  using the served height range. So a body made taller draws taller, and the
+  two standard bodies draw at their true difference ("and if…?"). A body
+  switch does not reset it. It grows only when a frame leaves the box, which
+  only machine points such as a high pulley can do. A rescale is harmless
+  there.
 
 **Playback (67-b1a).** Play/pause and a scrubber over `progress`,
 interpolating between returned frames, display only (AC13).
@@ -348,8 +374,10 @@ current point moving. Progress is every range's coordinate; not every
 exercise has a bar.
 
 **What changed (67-b2, AC11).**
-- **The baseline** is the answer drawn when the current gesture began: a
-  drag, a tap, a reset or a body switch.
+- **The baseline** is the answer to the previous gesture's last request: a
+  drag, a tap, a reset or a body switch. If a new gesture starts before that
+  answer arrives, the baseline is set when it arrives, so "what changed"
+  never spans two gestures.
 - **What is shown:** each joint's peak `|moment|` over the range, with its
   difference from the baseline in N·m and %.
 - **When it is shown:** only between two `Complete` answers (a stopped
@@ -361,8 +389,11 @@ exercise has a bar.
 **Refusals (67-b2, AC8).**
 - A `Rejected` end replaces the figure with the server's typed reason
   (catalogue strings per reason, as SPEC-0059).
-- A `Stopped` end draws its frames and says how far the motion got.
-- In both, a served `limiting` highlights that control with "esto te
+- A `Stopped` end draws its frames and says how far the motion got, in
+  progress (%). The generic line has no load phrase: SPEC-0059's "sin carga
+  / con 80 kg" needs to know which setting is the bar, which a generic
+  screen does not.
+- In both, a served `limiting_control` highlights that control with "esto te
   limita" and the reason's needed and available degrees. "Mueve esto de
   vuelta" would mislead when the lifter moved something else.
 
@@ -393,8 +424,15 @@ Placement follows R-0061's one-screen rules, amended (§5 OQ-D):
 - **The model screen is a panel** over the main screen, under R-0061 AC1's
   closing rules, like Program or Measurements. Its controls are too many
   for the day region.
+  - It opens with `scrolls: false` (`showPanel`).
+  - The figure, playback and moment bars are pinned at the top, and only
+    the controls scroll beneath them, so the figure stays in view while a
+    slider moves.
+  - A highlighted `limiting_control` is scrolled into view.
 - ***Modelos* (67-b1a):** an entry in the profile menu (R-0061 AC8's panel
-  list gains it), opening the list panel.
+  list gains it). It opens a `PanelFlow`: the list page, then the model
+  page, as Programa does, not a panel over a panel. Closing or tapping
+  outside pops the whole flow back to the main screen (R-0061 AC1).
 - ***Jugar con el modelo* (67-c):** a control in the squat check (R-0061
   AC7's check controls gain it). It opens the model panel on `back_squat`,
   with the body chosen per §5 OQ-F.
@@ -414,13 +452,17 @@ because its estimate excluded tests.
 | Slice | Content | Stack | Lines (est., with tests) |
 |---|---|---|---|
 | 67-0a | names on parameters, measures, options and angles; the figure (links, markers, floor); their well-formedness tests | backend | ~400 |
-| 67-0b | `/standard-bodies`; `limiting` on the end; `ArmsByConvention`; `model` on plan exercises; SPEC-0066 amendments | backend | ~350 |
+| 67-0b | `/standard-bodies`; `limiting_control` on the end; `ArmsByConvention`; `model` on plan exercises; SPEC-0066 amendments | backend | ~350 |
 | 67-a1 | API client, parsed description and range with every fallback, `ModelInputs`; tests | mobile | ~500 |
 | 67-a2 | `Throttle`, the controller (sequencing, failures, my body, session); tests | mobile | ~450 |
 | 67-b1a | the panel shell, header and body switch, generic figure, playback, *Modelos* list and menu entry | mobile | ~500 |
 | 67-b1b | controls, groups, resets and pairs | mobile | ~450 |
 | 67-b2 | readouts, moment bars, live graph, what changed, refusals, offline, caveats, word-list test | mobile | ~550 |
 | 67-c | *Jugar con el modelo*; Física for `model` entries; the e2e | both | ~300 |
+
+**Order:** 67-0a and 67-0b branch from main after 66-c2 (PR #200) merges.
+67-0a changes `hands`' options to `ChoiceOption`, and 67-0b's `model` field
+emits `triceps_pushdown`, which needs `hands`.
 
 **The owner can try it from 67-b1a:** the *Modelos* list opens the squat,
 the curl and the pushdown on the standard body, with the figure and playback
@@ -447,8 +489,8 @@ pub struct Description { /* … */ pub angles: &'static [AngleName], pub figure:
 // core/src/exercise/range.rs — 67-0b
 pub enum End {
     Complete,
-    Stopped { reached: f64, reason: Reason, limiting: Option<&'static str> },
-    Rejected { reason: Reason, limiting: Option<&'static str> },
+    Stopped { reached: f64, reason: Reason, limiting_control: Option<&'static str> },
+    Rejected { reason: Reason, limiting_control: Option<&'static str> },
 }
 
 // core/src/exercise/standard.rs — 67-0b
@@ -472,6 +514,7 @@ class Throttle {
 const recomputeInterval = Duration(milliseconds: 150);
 
 class ModelController extends FamilyNotifier<ModelState, String> {
+  void open(ModelEntry entry);       // fromList | fromDay | fromCheck(bodyChoice, barKg)
   void change(ModelInputs Function(ModelInputs) edit, {bool dragging = false});
   void release();
   void reset({String? key, ControlGroup? group});
@@ -535,8 +578,10 @@ class ModelController extends FamilyNotifier<ModelState, String> {
 - Every parameter, body measure and choice option has a name in both
   languages.
 - Every angle a frame carries is named on its description.
-- Every link's points and marker's point appear in every frame the model
-  returns, except a marker for an optional load such as the squat's `bar`.
+- Every link's points appear in every frame the model returns, at the
+  defaults and at every parameter's maximum.
+- Each marker's point appears for some valid input: the parameters at their
+  maxima.
 - Parameter keys and body-measure keys are disjoint.
 - Validation still compares choice keys: `hands` accepts `one` and `two`
   and rejects `three`.
@@ -544,10 +589,12 @@ class ModelController extends FamilyNotifier<ModelState, String> {
 **67-0b**
 - `/standard-bodies` serves both bodies and both ranges; `401` without a
   session.
-- A stopped squat (1.75 m, 80 kg, 25°) carries `limiting:
-  "dorsiflexion_deg"`.
-- A `DoesNotBalance` end carries none.
-- Every `limiting` is a key of its own description.
+- A stopped squat (1.75 m, mass 80 kg, bodyweight, 25°) carries
+  `limiting_control: "dorsiflexion_deg"`.
+- `DoesNotBalance` carries none: thigh 0.70 m and trunk 0.30 m (any
+  dorsiflexion), and thigh 0.30 m and trunk 0.80 m at 60° (the "too much
+  ankle" cause).
+- Every `limiting_control` is a key of its own description.
 - The squat's range states `ArmsByConvention`, while the old endpoint's
   golden is unchanged.
 - `model` is each entry's id for each of its aliases (`back_squat`,
@@ -558,7 +605,8 @@ class ModelController extends FamilyNotifier<ModelState, String> {
 - A description and a range parse. A fixture with a novel key and its served
   name builds a labelled control.
 - Each fallback in §2.2 is tested: unknown joint, reason, end, link,
-  control kind, null default.
+  control kind; a null default makes the model unavailable and sends
+  nothing.
 - `toRequest()` sends only the description's keys and the measures the
   lifter set. It never sends a table length, and never `dorsiflexion_deg`
   to the curl.
@@ -599,7 +647,7 @@ class ModelController extends FamilyNotifier<ModelState, String> {
 
 **67-b2 (AC8, AC9, AC11, AC12, AC15)**
 - A rejected fixture shows its reason and no figure.
-- A stopped fixture highlights `limiting` with the degrees.
+- A stopped fixture highlights `limiting_control` with the degrees.
 - Offline shows the banner and keeps the figure.
 - What changed shows N·m and % from two Complete fixtures. It is omitted
   across a Stopped answer, and its % is omitted for a near-zero baseline.
@@ -637,13 +685,28 @@ and `flutter test` green; for 67-0, the Rust gates.
 - 2026-11-30 — created (Draft).
 - 2026-11-30 — revision 2: the architect's ACCEPT WITH CHANGES applied (§9).
   The open questions for the owner are §5 OQ-A to OQ-F.
+- 2026-11-30 — revision 3: the architect's re-review (ACCEPT WITH CHANGES,
+  12 text fixes) applied:
+  - the scale's headroom comes from the served height range;
+  - the panel pins the figure and scrolls only the controls, and *Modelos*
+    is a `PanelFlow`;
+  - `open(entry)`;
+  - `limiting_control`;
+  - names for height and mass;
+  - markers missing from a frame are not drawn;
+  - the stopped line has no load phrase;
+  - *modificado* is derived;
+  - a null default makes the model unavailable;
+  - the baseline across overlapping gestures;
+  - the fixtures;
+  - 67-0 waits for PR #200.
 
 ## 9. Architect review — ACCEPT WITH CHANGES (2026-11-30), applied in revision 2
 
 | # | Finding | Where applied |
 |---|---------|---------------|
 | 1 | Control names not served (AC3) | §1, §2.1 Names, §6 67-0a |
-| 2 | `DoesNotBalance → bar_kg` wrong; causes indistinguishable | §2.1 limiting (depth only), §5 OQ-E |
+| 2 | `DoesNotBalance → bar_kg` wrong; causes indistinguishable | §2.1 `limiting_control` (depth only), §5 OQ-E |
 | 3 | Clamping at the other end gives `400` | §2.2 pairs (one step short), resets |
 | 4 | *Cuerpo* semantics undefined | §2.2 Inputs |
 | 5 | Entries vs R-0061 | §2.4, §5 OQ-D |
@@ -660,7 +723,7 @@ and `flutter test` green; for 67-0, the Rust gates.
 | 16 | Stale rule, offline gating | §2.2 controller |
 | 17 | 500, 404, offline at open | §2.2 controller |
 | 18 | Range policy | §2.1 standard bodies |
-| 19 | Refusal copy, Stopped `limiting` | §2.3 Refusals |
+| 19 | Refusal copy, Stopped `limiting_control` | §2.3 Refusals |
 | 20 | `model_id_for` in `exercise/plan.rs` | §2.1, §3 |
 | 21 | Fixed-size markers | §2.1 Figure |
 | 22 | Física rule, `didUpdateWidget` | §2.4 |
