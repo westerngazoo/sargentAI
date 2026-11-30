@@ -766,6 +766,16 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
 - 2026-11-21 — revision 4: the architect's ACCEPT; its five text minors applied (§11).
 - 2026-11-21 — Accepted by the owner; OQ-C and OQ-D answered.
 - 2026-11-22 — §2.3.1 revised after the architect's review of PR #197: body measures are served with unit, bounds, step and standard value; the range restates the body it ran on (`body`, with sources), replacing `table_lengths`; the citation quotes the paper's "(horizontal)" and states the from-vertical reading as an inference; §2.3 points to §2.3.1.
+- 2026-11-30 — 66-c as built (owner approved the outline, and SPEC-0067 right after it):
+  - **One arm.** Both exercises carry one arm's segments and one dumbbell or one handle, so `T = stack_kg · 9.81` is one hand's cable. Stated as `Assumption::OneArm`.
+  - Both place the shoulder at the lifter's upright height (ankle height + shank + thigh + trunk), the curl included, so the frames draw from the floor. The pulley's `pulley_ahead_m` is measured from the shoulder, and `pulley_height_m` from the floor.
+  - New assumptions: `FixedRoot { at: Root::Shoulder }` (`Root` is a closed enum, not a string, so `Assumption` keeps `Deserialize`), `BalanceNotModelled`, `OneArm`, `GripAtHandCom`, and `InterpolatedMotion` on the range (the elbow angle runs linearly between the two settings). The hand has no measurement path, so `TableDerivedLengths` is on every arm frame.
+  - `Joint` gains `Elbow` and `Shoulder` (flexion counter-clockwise, `+1`). `ResistingGroup` gains the elbow and shoulder extensors and flexors. `Posture::at` returns `Option<Point>`: the squat's posture has a shoulder but no elbow.
+  - `biomech::kernel` is `pub(crate)`, so the library builds its own trees. It is still the only module that imports garust. `PlanarTree::cable` takes the pulley in posture coordinates and shifts it to garust's world origin, the root.
+  - The grip spread is `grip_placement` (0.02 m). Each joint's `uncertainty` is the larger moment change at the two grip corners.
+  - Frame points: `shoulder`, `elbow`, `wrist`, `hand` (the hand's COM), then `dumbbell` (at the grip) or `pulley`. Angles: `upper_arm` and `elbow_flexion`.
+  - `aliases` is `#[serde(skip)]`: the plan's matching names are never served (owner, after PR #198's review).
+  - Size: about 560 production lines and 590 test lines, above the ~400 estimated. Kept as one PR because the cable and the arm joints have no use without the two models; split into separate commits.
 - 2026-11-22 — 66-b2b as built (owner approved the outline):
   - The list row carries `name_es` and `name_en`, not one `name`: the description already holds both, and the app picks by its language.
   - All three routes need a session; `401` comes before `404`, and `404` before the body is validated (a body that does not parse still gets the `404`).
