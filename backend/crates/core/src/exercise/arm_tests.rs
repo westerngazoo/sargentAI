@@ -8,7 +8,7 @@
 //! [`hand_pushdown`] are the closed forms at any pair of angles; the named
 //! oracles beside them carry their literals.
 
-use super::{find, library, validate, End, Equipment, ExerciseRange, ParameterKind, Value};
+use super::{find, library, validate, End, Equipment, ExerciseRange, Group, ParameterKind, Value};
 use crate::biomech::{
     scale, Assumption, FrameCount, Joint, MeasuredLengths, Metres, ResistingGroup, Root, WINTER,
 };
@@ -482,8 +482,8 @@ fn the_default_ranges_match_the_closed_forms() {
     }
 }
 
-/// SPEC-0066 §6: every parameter at both ends of its range is served and
-/// still equals the closed form; the largest loads (100 kg) included, so the
+/// SPEC-0066 §6: every number parameter at both ends of its range, and every
+/// option of a choice, is served and still equals the closed form; the largest loads (100 kg) included, so the
 /// kernel's cross-check holds at the heaviest setting (R-0066 AC5).
 #[test]
 fn every_parameter_at_both_ends_matches_the_closed_forms() {
@@ -589,6 +589,14 @@ fn an_arm_request_is_validated_against_its_own_description() {
         field("triceps_pushdown", &[number("pulley_height_m", 1.4)], &[]),
         Some("pulley_height_m")
     );
+    assert_eq!(
+        field("triceps_pushdown", &[choice("hands", "three")], &[]),
+        Some("hands")
+    );
+    assert_eq!(
+        field("triceps_pushdown", &[number("hands", 2.0)], &[]),
+        Some("hands")
+    );
 }
 
 /// 66-c2 (owner): the pushdown's stack is shared by `hands`, two by default
@@ -611,7 +619,7 @@ fn two_hands_share_the_stack() {
             default: Some("two"),
         }
     );
-    assert_eq!(hands_param.group, super::Group::Load);
+    assert_eq!(hands_param.group, Group::Load);
     let two = range(
         "triceps_pushdown",
         &[number("stack_kg", 40.0), choice("hands", "two")],

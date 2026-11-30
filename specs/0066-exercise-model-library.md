@@ -491,7 +491,7 @@ hand COM distance`. Both are stated in the result.
     shoulder);
   - `stack_kg` (load, 0..=100, default 20);
   - `hands` (load, `one | two`, default `two`): the usual pushdown is two
-    hands on a bar or rope, each arm taking half the stack (owner, 66-c2).
+    hands on a bar or rope, each arm taking `stack / hands` (owner, 66-c2).
 - Reported: elbow and shoulder.
 - Nudged: the grip point (±0.02 m).
 - Oracles:
