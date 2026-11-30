@@ -4,14 +4,20 @@
 //!
 //! Each model describes itself (its controls, equipment and joints, so the app
 //! builds R-0067's screen without a list compiled into it) and computes its
-//! range of postures on the garust kernel. Slice 66-b1 serves the back squat;
-//! the curl, pushdown, pulldown and guided machines join in 66-c to 66-e.
+//! range of postures on the garust kernel. The back squat (66-b1), the
+//! dumbbell curl and the triceps pushdown (66-c) are served; the pulldown and
+//! the guided machines join in 66-d and 66-e.
 
+mod arm;
+#[cfg(test)]
+mod arm_tests;
 mod back_squat;
 mod body;
+mod curl;
 mod description;
 mod input;
 mod plan;
+mod pushdown;
 mod range;
 #[cfg(test)]
 mod tests;
@@ -68,7 +74,11 @@ impl From<Invalid> for LibraryError {
 }
 
 /// Every modelled exercise. The only list: the plan and the endpoints read it.
-static LIBRARY: [&dyn ExerciseModel; 1] = [&back_squat::BackSquat];
+static LIBRARY: [&dyn ExerciseModel; 3] = [
+    &back_squat::BackSquat,
+    &curl::DumbbellCurl,
+    &pushdown::TricepsPushdown,
+];
 
 /// Every modelled exercise, in a stable order.
 #[must_use]

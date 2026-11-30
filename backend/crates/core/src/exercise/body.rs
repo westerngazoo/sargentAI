@@ -130,6 +130,20 @@ impl BodyMeasures {
     }
 }
 
+/// A length a range ran on: measured when the request gave `key`, the
+/// table's otherwise.
+pub(super) fn used_length(measures: &BodyMeasures, key: &'static str, value: f64) -> UsedMeasure {
+    UsedMeasure {
+        key,
+        value,
+        source: if measures.get(key).is_some() {
+            Source::Measured
+        } else {
+            Source::Table
+        },
+    }
+}
+
 /// Where a body measure a range ran on came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]

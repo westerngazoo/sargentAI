@@ -524,3 +524,73 @@ async fn the_body_is_never_logged(pool: PgPool) {
         Ok(())
     });
 }
+
+// ---------------------------------------------------------------------------
+// Slice 66-c — the curl and the pushdown over HTTP
+// ---------------------------------------------------------------------------
+
+/// The list grows with the library, in its order, and no description serves
+/// the plan's matching names.
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_list_serves_the_arm_exercises_without_aliases(pool: PgPool) {
+    let (app, auth) = authed_app(pool).await;
+    let (status, body) = get(&app, LIST, Some(&auth)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let ids: Vec<&str> = body
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["back_squat", "dumbbell_curl", "triceps_pushdown"]);
+    for id in ids {
+        let (status, d) = get(&app, &format!("/exercise-models/{id}"), Some(&auth)).await;
+        assert_eq!(status, StatusCode::OK, "{d}");
+        assert!(d.get("aliases").is_none(), "{id}: {d}");
+    }
+}
+
+/// A pushdown range over HTTP: elbow and shoulder moments, the pulley drawn,
+/// the defaults restated; and the curl refuses the squat's ankle measure.
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_arm_range_serves_the_elbow_and_shoulder(pool: PgPool) {
+    let (app, auth) = authed_app(pool).await;
+    let (status, body) = post(
+        &app,
+        "/exercise-models/triceps_pushdown/range",
+        Some(&auth),
+        json!({"height_m": 1.75, "mass_kg": 75.0, "frames": 11}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["end"], json!({"kind": "complete"}));
+    assert_eq!(
+        body["settings"],
+        json!({"upper_arm_deg": 0.0, "elbow_extended_deg": 5.0, "elbow_flexed_deg": 100.0,
+               "pulley_height_m": 2.2, "pulley_ahead_m": 0.1, "stack_kg": 20.0})
+    );
+    let frame = &body["frames"][0];
+    let joints: Vec<&str> = frame["moments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["joint"].as_str().unwrap())
+        .collect();
+    assert_eq!(joints, ["elbow", "shoulder"]);
+    assert_eq!(frame["moments"][0]["resisting"], "elbow_extensors");
+    assert!(frame["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["name"] == "pulley"));
+
+    let (status, body) = post(
+        &app,
+        "/exercise-models/dumbbell_curl/range",
+        Some(&auth),
+        json!({"height_m": 1.75, "mass_kg": 75.0, "body": {"dorsiflexion_deg": 30.0}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body, validation("dorsiflexion_deg"));
+}

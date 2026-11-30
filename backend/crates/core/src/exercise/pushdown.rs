@@ -1,0 +1,97 @@
+//! SPEC-0066 §2.5 — the triceps pushdown: one arm, a cable from the hand to a
+//! high pulley, the elbow swept from flexed to extended (the press).
+
+use super::arm::{arm_range, degrees, setting, ArmLoad, Sweep};
+use super::body::{body_measures, BodyMeasures};
+use super::description::{Description, Equipment, Group, Ordered, Parameter, ParameterKind};
+use super::input::Values;
+use super::range::ExerciseRange;
+use super::{ExerciseModel, LibraryError};
+use crate::biomech::{Body, FrameCount, Joint, Metres, Point, G};
+
+/// The standing cable triceps pushdown, one arm.
+pub(super) struct TricepsPushdown;
+
+impl ExerciseModel for TricepsPushdown {
+    fn describe(&self) -> Description {
+        Description {
+            id: "triceps_pushdown",
+            name_es: "Extensión de tríceps en polea",
+            name_en: "Triceps pushdown",
+            aliases: &[
+                "triceps pushdown",
+                "tricep pushdown",
+                "extensión de tríceps en polea",
+                "jalón de tríceps",
+            ],
+            equipment: Equipment::Cable,
+            joints: &[Joint::Elbow, Joint::Shoulder],
+            body: body_measures(&["upper_arm", "forearm"]),
+            parameters: vec![
+                degrees("upper_arm_deg", -30.0, 30.0, 0.0),
+                degrees("elbow_extended_deg", 0.0, 40.0, 5.0),
+                degrees("elbow_flexed_deg", 60.0, 130.0, 100.0),
+                metres("pulley_height_m", 1.5, 2.6, 2.2),
+                metres("pulley_ahead_m", -0.3, 0.8, 0.1),
+                Parameter {
+                    key: "stack_kg",
+                    group: Group::Load,
+                    kind: ParameterKind::Number {
+                        unit: "kg",
+                        min: 0.0,
+                        max: 100.0,
+                        step: 2.5,
+                        default: Some(20.0),
+                    },
+                },
+            ],
+            pairs: &[Ordered {
+                low: "elbow_extended_deg",
+                high: "elbow_flexed_deg",
+            }],
+            in_plan_as: None,
+        }
+    }
+
+    fn range(
+        &self,
+        body: &Body,
+        measures: &BodyMeasures,
+        settings: &Values,
+        frames: FrameCount,
+    ) -> Result<ExerciseRange, LibraryError> {
+        // The press: from flexed to extended.
+        let sweep = Sweep {
+            upper_arm: setting(settings, "upper_arm_deg")?,
+            elbow_from: setting(settings, "elbow_flexed_deg")?,
+            elbow_to: setting(settings, "elbow_extended_deg")?,
+        };
+        // Set from the floor and ahead of the shoulder; the arm's shoulder
+        // sits at this lifter's upright height, so the cable's angle is theirs
+        // (SPEC-0066 §2.5).
+        let pulley = Point {
+            x: Metres(setting(settings, "pulley_ahead_m")?),
+            y: Metres(setting(settings, "pulley_height_m")?),
+        };
+        let load = ArmLoad::Cable {
+            pulley,
+            tension_n: setting(settings, "stack_kg")? * G,
+        };
+        Ok(arm_range(body, measures, settings, frames, sweep, load)?)
+    }
+}
+
+/// A machine setting in metres, a centimetre step.
+fn metres(key: &'static str, min: f64, max: f64, default: f64) -> Parameter {
+    Parameter {
+        key,
+        group: Group::Machine,
+        kind: ParameterKind::Number {
+            unit: "m",
+            min,
+            max,
+            step: 0.01,
+            default: Some(default),
+        },
+    }
+}
