@@ -435,7 +435,9 @@ POST /exercise-models/{id}/range    → ExerciseRange (R-0066 AC8)
 - **Serialization:** the core types derive `Serialize` and are served as they
   are (since 66-b1); the api adds only the list row.
 - `POST /biomech/squat/range` stays until the app moves to the new endpoint.
-  Its removal is SPEC-0067's (R-0066 AC10). A test checks that the squat
+  SPEC-0067 keeps the squat check on it; its removal waits for a generic
+  *La cuenta* (66-f), when the check can move onto the library endpoint
+  (R-0066 AC10; SPEC-0067 §2.1, amended 2026-11-30). A test checks that the squat
   through the new endpoint equals the old one within 1e-9 N·m at every frame
   and joint.
 
@@ -713,6 +715,9 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
   OQ-2 already chose this.
 - **OQ-B. The squat's old endpoint.** Keep it through SPEC-0067 and remove it
   there. Proposal: yes.
+  *Amended 2026-11-30 (SPEC-0067 §2.1):* kept through SPEC-0067; removed
+  after a generic *La cuenta* (66-f) lets the squat check move onto the
+  library endpoint.
 - **OQ-C. Balance for the curl and the pushdown (owner).** §2.5 reads R-0066
   AC4 as applying only to joints whose moment depends on balance, and states
   `BalanceNotModelled`. Proposal: amend AC4's wording to say so, rather than
@@ -789,7 +794,7 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
   - Validation order: `height_m`, `mass_kg`, then `values` and `body` (SPEC-0066 §2.3), then `frames`. Height, mass and frames share SPEC-0059's bounds through one set of functions used by both endpoints.
   - `LibraryError` maps to `500` in the api's error module; for `Invalid` the log names only the field, a fixed token.
   - The core types serialize as they are; the api adds only the list row. No envelope fields (`hip`, `ground_n`) are added: those stay SPEC-0059's.
-  - `height`, `mass` and `frame_count` live in `api::biomech::request`, which SPEC-0067 removes with the old route (R-0066 AC10); that slice moves them to a neutral module.
+  - `height`, `mass` and `frame_count` live in `api::biomech::request`. They move to a neutral module when the old route is removed, after a generic *La cuenta* (66-f; SPEC-0067 §2.1, amended 2026-11-30).
   - Architect review of PR #198 (ACCEPT WITH CHANGES) applied: a stopped-end test, the parity test extended to a stopped lifter, its end and its points, the 404-with-a-bad-body case, `null` accepted, and §2.4 and §3 matched to the code.
 - 2026-11-22 — §2.3.1 added (owner, option (c) with (a)): dorsiflexion is a body measure with a cited standard value (Konor et al. 2012, 38.8°); frames carry solved angles; ranges carry their spreads and `table_lengths`. Realized by slice 66-b2a before the endpoints (66-b2b).
 - 2026-11-22 — 66-b1 as built (owner approved the outline; architect ACCEPT WITH CHANGES on PR #196, applied):
