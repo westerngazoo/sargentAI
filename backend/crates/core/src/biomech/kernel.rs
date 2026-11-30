@@ -19,7 +19,7 @@ use garust_core::Pga3;
 use garust_geo::chain::ChainJoint;
 use garust_geo::tree::{Tree, TreeLink};
 use garust_geo::Motor;
-use garust_physics::load::{Load, Weight};
+use garust_physics::load::{Cable, Load, Weight};
 use garust_physics::multibody::{generalized_torque, joint_torque};
 
 use super::{Joint, NewtonMetres, Point, G};
@@ -95,7 +95,8 @@ impl KernelError {
 }
 
 /// A planar kinematic tree for garust, built at a posture: links parent
-/// first, the joints reported with their [`Side`], and the weights on it.
+/// first, the joints reported with their [`Side`], and the weights and
+/// cables on it.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PlanarTree {
     links: Vec<TreeLink>,
@@ -103,6 +104,7 @@ pub(crate) struct PlanarTree {
     centres: Vec<Point>,
     reported: Vec<(LinkId, Joint, Side)>,
     weights: Vec<Weight>,
+    cables: Vec<Cable>,
 }
 
 impl PlanarTree {
@@ -154,6 +156,28 @@ impl PlanarTree {
             offset: [at.x.0 - centre.x.0, at.y.0 - centre.y.0, 0.0],
             mass: kg,
             gravity: [0.0, -G, 0.0],
+        });
+    }
+
+    /// Attaches a cable at `at` (posture coordinates) on `link`, pulling with
+    /// `tension_n` newtons toward `pulley` (posture coordinates) whatever the
+    /// posture: its direction is the line to the pulley, not gravity
+    /// (SPEC-0066 §2.5).
+    ///
+    /// # Panics
+    ///
+    /// If `link` is a [`LinkId`] from another, smaller tree, as in
+    /// [`PlanarTree::link`].
+    pub(crate) fn cable(&mut self, link: LinkId, at: Point, pulley: Point, tension_n: f64) {
+        let centre = self.centres[link.0];
+        // garust takes the pulley in world coordinates, and the world origin
+        // is the root's centre.
+        let origin = self.root_centre_or(centre);
+        self.cables.push(Cable {
+            link: link.0,
+            offset: [at.x.0 - centre.x.0, at.y.0 - centre.y.0, 0.0],
+            tension: tension_n,
+            pulley: [pulley.x.0 - origin.x.0, pulley.y.0 - origin.y.0, 0.0],
         });
     }
 
@@ -211,7 +235,12 @@ pub(crate) fn moments(tree: &PlanarTree) -> Result<Vec<(Joint, NewtonMetres)>, K
     }
     let garust_tree = Tree::new(&tree.links);
     let poses = reference_poses(&garust_tree);
-    let loads: Vec<&dyn Load> = tree.weights.iter().map(|w| w as &dyn Load).collect();
+    let loads: Vec<&dyn Load> = tree
+        .weights
+        .iter()
+        .map(|w| w as &dyn Load)
+        .chain(tree.cables.iter().map(|c| c as &dyn Load))
+        .collect();
     let q = vec![0.0; garust_tree.dof()];
     let mut work = poses.clone();
     let mut scratch = vec![0.0; garust_tree.dof()];
@@ -272,8 +301,9 @@ pub(crate) fn agree(cross: f64, virtual_work: f64) -> bool {
 /// facing `+x` (SPEC-0066 §2.1.3). For L5/S1 the distal segment is the thorax.
 fn flexion_dir(joint: Joint) -> f64 {
     match joint {
-        // The thigh swings forward and up; the foot's toes rise: counter-clockwise.
-        Joint::Hip | Joint::Ankle => 1.0,
+        // The thigh swings forward and up; the foot's toes rise; the forearm
+        // and the arm swing forward and up: counter-clockwise.
+        Joint::Hip | Joint::Ankle | Joint::Elbow | Joint::Shoulder => 1.0,
         // The shank swings back; the thorax tips forward: clockwise.
         Joint::Knee | Joint::Lumbar => -1.0,
     }

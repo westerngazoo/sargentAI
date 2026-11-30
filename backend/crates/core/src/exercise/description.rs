@@ -19,7 +19,9 @@ pub struct Description {
     /// The name in English.
     pub name_en: &'static str,
     /// The names a plan or a log may use, already lowercase and trimmed
-    /// (the plan matches them exactly after `lift_key`).
+    /// (the plan matches them exactly after `lift_key`). Server-side only:
+    /// never served, so no client comes to depend on them (66-c, owner).
+    #[serde(skip)]
     pub aliases: &'static [&'static str],
     /// The kind of resistance (R-0066 AC2).
     pub equipment: Equipment,

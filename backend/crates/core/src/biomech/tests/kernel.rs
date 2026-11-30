@@ -127,7 +127,9 @@ fn the_tree_puts_every_joint_where_the_posture_has_it() {
     let lifter = body(1.75, 80.0);
     let p = solved(&lifter, Some(100.0), 38.0);
     for (joint, at) in squat_tree(&lifter, &p).joint_centres() {
-        let want = p.at(joint);
+        let want = p
+            .at(joint)
+            .unwrap_or_else(|| panic!("{joint:?} is a squat joint"));
         let off = (at.x.0 - want.x.0).hypot(at.y.0 - want.y.0);
         assert!(off < 1e-12, "{joint:?} is {off} m off");
     }
@@ -326,4 +328,60 @@ fn a_joint_the_tree_does_not_report_is_a_typed_error() {
         moment_of(&[], Joint::Hip),
         Err(KernelError::NotReported { joint: Joint::Hip })
     );
+}
+
+// ---------------------------------------------------------------------------
+// Slice 66-c — a cable on the kernel
+// ---------------------------------------------------------------------------
+
+/// A cable pulls toward its pulley, whatever the attachment's height: its
+/// moment is `r × T·û`, cross-checked by virtual work (the PM-20 fix). One
+/// link at the origin, the cable at `(0.3, 0)`; the pulley straight above
+/// gives `0.3·T`, the pulley at 120° from the link gives `0.3·T·sin 120°`.
+#[test]
+fn a_cable_s_moment_follows_its_direction_and_passes_the_cross_check() {
+    let tension = 100.0;
+    let lever = 0.3;
+    for (pulley, want) in [
+        (pt(lever, 1.0), lever * tension),
+        (
+            pt(
+                lever + 0.8 * 120_f64.to_radians().cos(),
+                0.8 * 120_f64.to_radians().sin(),
+            ),
+            lever * tension * 120_f64.to_radians().sin(),
+        ),
+        // Below the attachment: the moment changes sign.
+        (pt(lever, -1.0), -lever * tension),
+    ] {
+        let mut tree = PlanarTree::new();
+        let link = tree.link(None, pt(0.0, 0.0));
+        tree.report(link, Joint::Elbow, Side::Anatomical);
+        tree.cable(link, pt(lever, 0.0), pulley, tension);
+        let got = moments(&tree).unwrap_or_else(|e| panic!("{e}"));
+        let elbow = moment_of(&got, Joint::Elbow).unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            (elbow.0 - want).abs() <= 1e-9,
+            "pulley {pulley:?}: {} vs {want}",
+            elbow.0
+        );
+    }
+}
+
+/// The world origin is the root's centre: a cable on a tree rooted away from
+/// the origin, in both `x` and `y`, pulls toward the pulley's posture
+/// coordinates. Rooted at `(0.5, 1.4)`, attached at `(0.8, 1.4)`, the pulley
+/// at `(0.8, 0.4)` straight below: `−0.3·T`. Without the shift the cable would
+/// pull toward `(0.8, 0.4)` read from the root, about `+0.19·T`; without only
+/// the `x` shift, about `−0.27·T`. Both fail.
+#[test]
+fn a_cable_s_pulley_is_in_posture_coordinates() {
+    let tension = 50.0;
+    let mut tree = PlanarTree::new();
+    let root = tree.link(None, pt(0.5, 1.4));
+    tree.report(root, Joint::Shoulder, Side::Anatomical);
+    tree.cable(root, pt(0.8, 1.4), pt(0.8, 0.4), tension);
+    let got = moments(&tree).unwrap_or_else(|e| panic!("{e}"));
+    let shoulder = moment_of(&got, Joint::Shoulder).unwrap_or_else(|e| panic!("{e}"));
+    assert!((shoulder.0 + 0.3 * tension).abs() <= 1e-9, "{}", shoulder.0);
 }

@@ -259,6 +259,13 @@ impl Body {
         fraction * self.mass_kg
     }
 
+    /// Mass in kilograms of one segment `row` of the table (one arm's
+    /// forearm, say): `row.mass_fraction · M`. Table-derived, as every mass.
+    #[must_use]
+    pub(crate) fn mass_of(&self, row: &Segment) -> f64 {
+        row.mass_fraction * self.mass_kg
+    }
+
     /// Hip → knee.
     pub(crate) fn thigh(&self) -> f64 {
         self.thigh.0
@@ -296,12 +303,12 @@ impl Body {
     }
 
     /// Wrist → knuckle.
-    pub(super) fn hand(&self) -> f64 {
+    pub(crate) fn hand(&self) -> f64 {
         self.hand.0
     }
 
     /// Floor → ankle joint (SPEC-0045 §2.6.1).
-    pub(super) fn ankle_height(&self) -> f64 {
+    pub(crate) fn ankle_height(&self) -> f64 {
         self.ankle_height.0
     }
 

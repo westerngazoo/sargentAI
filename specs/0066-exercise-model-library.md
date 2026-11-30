@@ -691,7 +691,7 @@ backend/crates/core/src/exercise/
   input.rs        Input, validate()                                           [66-b1]
   range.rs        ExerciseRange, End, Frame, named points, reactions          [66-b1]
   back_squat.rs                                                               [66-b1]
-  curl.rs, pushdown.rs                                                        [66-c]
+  arm.rs (the shared arm), curl.rs, pushdown.rs                               [66-c]
   pulldown.rs                                                                 [66-d]
   guided.rs (rail frame, leg solve, platform force), leg_press.rs, hack_squat.rs [66-e]
 backend/crates/api/src/exercise_models/  handlers.rs (+ list row), request.rs [66-b2]
@@ -766,6 +766,22 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
 - 2026-11-21 — revision 4: the architect's ACCEPT; its five text minors applied (§11).
 - 2026-11-21 — Accepted by the owner; OQ-C and OQ-D answered.
 - 2026-11-22 — §2.3.1 revised after the architect's review of PR #197: body measures are served with unit, bounds, step and standard value; the range restates the body it ran on (`body`, with sources), replacing `table_lengths`; the citation quotes the paper's "(horizontal)" and states the from-vertical reading as an inference; §2.3 points to §2.3.1.
+- 2026-11-30 — 66-c as built (owner approved the outline, and SPEC-0067 right after it):
+  - **One arm.** Both exercises carry one arm's segments and one dumbbell or one handle, so `T = stack_kg · 9.81` is one hand's cable. Stated as `Assumption::OneArm`.
+  - Both place the shoulder at the lifter's upright height (ankle height + shank + thigh + trunk), the curl included, so the frames draw from the floor. The pulley's `pulley_ahead_m` is measured from the shoulder, and `pulley_height_m` from the floor.
+  - New assumptions: `FixedRoot { at: Root::Shoulder }` (`Root` is a closed enum, not a string, so `Assumption` keeps `Deserialize`), `BalanceNotModelled`, `OneArm`, `GripAtHandCom`, and `InterpolatedMotion` on the range (the elbow angle runs linearly between the two settings). The hand has no measurement path, so `TableDerivedLengths` is on every arm frame.
+  - `Joint` gains `Elbow` and `Shoulder` (flexion counter-clockwise, `+1`). `ResistingGroup` gains the elbow and shoulder extensors and flexors. `Posture::at` returns `Option<Point>`: the squat's posture has a shoulder but no elbow.
+  - `biomech::kernel` is `pub(crate)`, so the library builds its own trees. It is still the only module that imports garust. `PlanarTree::cable` takes the pulley in posture coordinates and shifts it to garust's world origin, the root.
+  - The grip spread is `grip_placement` (0.02 m). Each joint's `uncertainty` is the larger moment change at the two grip corners.
+  - Frame points: `shoulder`, `elbow`, `wrist`, `hand` (the hand's COM), then `dumbbell` (at the grip) or `pulley`. Angles: `upper_arm` and `elbow_flexion`.
+  - `aliases` is `#[serde(skip)]`: the plan's matching names are never served (owner, after PR #198's review).
+  - Size: about 580 production lines and 700 test lines, above the ~400 estimated. A curl-first PR was possible (the curl needs the arm joints, not the cable). It was kept as one PR because the shared arm (`exercise/arm.rs`) is justified only by its two callers and is better judged with both in view (architect review of PR #199). Split into commits.
+  - **The pushdown's body measures include `thigh`, `shank` and `trunk`:** they place the shoulder, and so the cable's angle. The curl's are only `upper_arm` and `forearm`: there the legs and trunk move only the drawing. Each model's measures are one `BODY` list, used by its description and by the restated body (`used_lengths`).
+  - **`GenericCableStation`** on the pushdown's range: the pulley's defaults are illustrative and `T = stack_kg·g` is a 1:1 pulley without friction; a 2:1 station halves it (R-0066 AC3, OQ-A). A `pulley_ratio` setting is left for a later slice.
+  - The grip spread reuses SPEC-0045 §2.8's centre-of-mass spread (0.02 m): the grip sits at the hand's centre of mass.
+  - A pulley at the grip has no line of action and garust gives it no force; a pulley below the grip is computed as it is (the flexors resist). Both are documented on the model, not rejected.
+  - §2.3's per-model `tree_at` was not added: every §2.5 oracle posture is reached through the settings, so the oracles go through `range()`, and closed forms check every frame of the default ranges and every parameter at both ends. 66-d's straight-horizontal arm is not reachable through settings and will need `tree_at`.
+  - **Open for the owner before SPEC-0067 puts the pushdown in a plan:** the usual pushdown is two-handed, and this model is one arm. Either name it one-armed, or add a `hands: one | two` choice that halves `T` per arm.
 - 2026-11-22 — 66-b2b as built (owner approved the outline):
   - The list row carries `name_es` and `name_en`, not one `name`: the description already holds both, and the app picks by its language.
   - All three routes need a session; `401` comes before `404`, and `404` before the body is validated (a body that does not parse still gets the `404`).

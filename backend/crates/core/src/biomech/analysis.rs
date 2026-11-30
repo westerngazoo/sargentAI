@@ -64,6 +64,15 @@ pub enum ResistingGroup {
     SpinalErectors,
     /// Resist a negative L5/S1 moment.
     Abdominals,
+    /// Resist a positive elbow moment (the loads tend to flex the elbow).
+    ElbowExtensors,
+    /// Resist a negative elbow moment.
+    ElbowFlexors,
+    /// Resist a positive shoulder moment (the loads tend to flex the
+    /// shoulder, raising the arm forward).
+    ShoulderExtensors,
+    /// Resist a negative shoulder moment.
+    ShoulderFlexors,
 }
 
 /// Where in the lift the single analysed posture sits (SPEC-0045 §2.1, §2.6.1,
@@ -162,6 +171,41 @@ pub enum Assumption {
     /// a dorsiflexion (SPEC-0066 §2.3.1). It rides on every end, a rejected
     /// one included: the rejection depended on that value.
     StandardDorsiflexion,
+    /// The tree is rooted at a point held fixed: the moments are those of the
+    /// segments and loads beyond it, which do not depend on where the rest of
+    /// the body stands (SPEC-0066 §2.5).
+    FixedRoot {
+        /// Which point.
+        at: Root,
+    },
+    /// No balance is solved: the reported joints' moments do not depend on
+    /// it (SPEC-0066 §2.5, R-0066 AC4 as amended by OQ-C).
+    BalanceNotModelled,
+    /// The moments are one arm's: one arm's segments and one dumbbell or one
+    /// handle (SPEC-0066 §2.5).
+    OneArm,
+    /// The dumbbell, or the cable's attachment, sits at the hand's Winter
+    /// centre of mass; the grip's placement is a stated convention with a
+    /// spread (SPEC-0066 §2.5).
+    GripAtHandCom,
+    /// Between the settings' two ends the moving joint's angle is interpolated
+    /// linearly in degrees: the frames are a family of postures under this
+    /// convention, not an observed rep (SPEC-0066 §2.5).
+    InterpolatedMotion,
+    /// The cable station is generic, not a specific machine: the pulley's
+    /// position defaults are illustrative, and the tension is the stack's
+    /// weight, a 1:1 pulley without friction (a 2:1 station halves it)
+    /// (R-0066 AC3, OQ-A).
+    GenericCableStation,
+}
+
+/// A point a model's tree is rooted at and holds fixed (SPEC-0066 §2.5).
+/// Further variants arrive with the exercises that use them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Root {
+    /// The glenohumeral joint.
+    Shoulder,
 }
 
 /// What the `±` on each joint moment was propagated from — the stated

@@ -41,7 +41,9 @@ mod tests;
 
 mod analysis;
 mod anthro;
-mod kernel;
+// Crate-visible so the exercise library builds its own trees (SPEC-0066
+// §2.5); still the only module that imports garust (ADR 0001).
+pub(crate) mod kernel;
 mod range;
 mod segments;
 mod squat;
@@ -52,7 +54,7 @@ use crate::workout::LoadKg;
 
 pub use analysis::{
     analyse_baseline, Assumption, JointMoment, LoadBasis, Mechanics, Position, ResistingGroup,
-    Uncertainty, COM_PLACEMENT_SPREAD_M, L5S1_PLACEMENT_SPREAD_M,
+    Root, Uncertainty, COM_PLACEMENT_SPREAD_M, L5S1_PLACEMENT_SPREAD_M,
 };
 pub use anthro::{
     scale, Body, Length, MeasuredLengths, Segment, Table, Verification, WINTER, WINTER_VERIFICATION,
@@ -66,8 +68,9 @@ pub use squat::{
 };
 
 /// Standard gravity, m·s⁻². One constant for the whole model (SPEC-0045 §2.2):
-/// `kernel` hands it to garust as each weight's gravity vector, and the API's
-/// lever arithmetic uses it for the bar's term. The balance solve needs no
+/// `kernel` hands it to garust as each weight's gravity vector, the API's
+/// lever arithmetic uses it for the bar's term, and the pushdown turns its
+/// stack into a cable's tension with it. The balance solve needs no
 /// `g`: it balances `Σ m·x`.
 pub const G: f64 = 9.81;
 
@@ -185,16 +188,19 @@ pub struct Posture {
 }
 
 impl Posture {
-    /// Where joint `j` is. Ankle, knee and hip are the posture's own points;
-    /// L5/S1 is placed on the trunk line above the hip by the SPEC-0045 §2.5
-    /// convention.
+    /// Where joint `j` is. Ankle, knee, hip and shoulder are the posture's
+    /// own points; L5/S1 is placed on the trunk line above the hip by the
+    /// SPEC-0045 §2.5 convention. `None` for the elbow: the squat's arms are
+    /// one lumped segment with no elbow (SPEC-0045 §2.4.2).
     #[must_use]
-    pub fn at(&self, j: Joint) -> Point {
+    pub fn at(&self, j: Joint) -> Option<Point> {
         match j {
-            Joint::Hip => self.hip,
-            Joint::Knee => self.knee,
-            Joint::Ankle => self.ankle,
-            Joint::Lumbar => self.l5s1(L5S1_UP_THE_TRUNK),
+            Joint::Hip => Some(self.hip),
+            Joint::Knee => Some(self.knee),
+            Joint::Ankle => Some(self.ankle),
+            Joint::Lumbar => Some(self.l5s1(L5S1_UP_THE_TRUNK)),
+            Joint::Shoulder => Some(self.shoulder),
+            Joint::Elbow => None,
         }
     }
 
@@ -209,15 +215,16 @@ impl Posture {
 /// The point `fraction` of the way from `a` to `b`. Extrapolates beyond `b`
 /// for `fraction > 1` — which is how the head & neck COM is placed on the
 /// trunk line beyond the shoulder (SPEC-0045 §2.4.2).
-pub(super) fn along(a: Point, b: Point, fraction: f64) -> Point {
+pub(crate) fn along(a: Point, b: Point, fraction: f64) -> Point {
     Point {
         x: Metres(a.x.0 + fraction * (b.x.0 - a.x.0)),
         y: Metres(a.y.0 + fraction * (b.y.0 - a.y.0)),
     }
 }
 
-/// The four joints of the sagittal chain, in the result's fixed order
-/// (SPEC-0045 §2.8, §5.3). `Lumbar` is the single L5/S1 joint of §2.5.
+/// A joint a model reports a moment at: the squat's four (SPEC-0045 §2.8,
+/// §5.3; `Lumbar` is the single L5/S1 joint of §2.5) and the arm's two
+/// (SPEC-0066 §2.5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Joint {
@@ -229,6 +236,10 @@ pub enum Joint {
     Ankle,
     /// L5/S1, the single lumbar joint of SPEC-0045 §2.5.
     Lumbar,
+    /// Elbow.
+    Elbow,
+    /// Shoulder (glenohumeral).
+    Shoulder,
 }
 
 impl Joint {
@@ -248,6 +259,10 @@ impl Joint {
             (Self::Ankle, false) => ResistingGroup::Dorsiflexors,
             (Self::Lumbar, true) => ResistingGroup::SpinalErectors,
             (Self::Lumbar, false) => ResistingGroup::Abdominals,
+            (Self::Elbow, true) => ResistingGroup::ElbowExtensors,
+            (Self::Elbow, false) => ResistingGroup::ElbowFlexors,
+            (Self::Shoulder, true) => ResistingGroup::ShoulderExtensors,
+            (Self::Shoulder, false) => ResistingGroup::ShoulderFlexors,
         }
     }
 }

@@ -301,6 +301,7 @@ fn hand_moment(j: Joint, p: &Posture) -> f64 {
             &[ThoraxAbdomen, HeadNeck, Arms],
             1.0,
         ),
+        Joint::Elbow | Joint::Shoulder => panic!("{j:?} is not a squat joint"),
     };
     sign * hand_raw_sum(p, joint_x, side)
 }

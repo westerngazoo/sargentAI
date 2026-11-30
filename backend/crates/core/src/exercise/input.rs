@@ -55,6 +55,17 @@ impl Values {
             .map(|&(_, v)| v)
     }
 
+    /// The number for `key`, which a model's own validated settings always
+    /// have.
+    ///
+    /// # Errors
+    ///
+    /// [`Invalid`] naming `key` when the settings were not validated against
+    /// the model's description: a programming error, served as `500`.
+    pub fn require(&self, key: &'static str) -> Result<f64, Invalid> {
+        self.number(key).ok_or(Invalid { field: key })
+    }
+
     /// The option for `key`, if the description has it.
     #[must_use]
     pub fn choice(&self, key: &str) -> Option<&'static str> {

@@ -1,7 +1,9 @@
 //! SPEC-0066 §2.3 — the back squat in the library: an adapter over
 //! `biomech::squat_range`, with its numbers unchanged.
 
-use super::body::{body_measures, BodyMeasures, Source, UsedMeasure, STANDARD_DORSIFLEXION_DEG};
+use super::body::{
+    body_measures, used_lengths, BodyMeasures, Source, UsedMeasure, STANDARD_DORSIFLEXION_DEG,
+};
 use super::description::{Description, Equipment, Group, Parameter, ParameterKind};
 use super::input::{Invalid, Values};
 use super::range::{End, ExerciseRange, Frame, NamedAngle, NamedPoint, NamedSpread, Reason};
@@ -63,7 +65,7 @@ impl ExerciseModel for BackSquat {
                 field: "dorsiflexion_deg",
             })?,
         };
-        let bar_kg = values.number("bar_kg").ok_or(Invalid { field: "bar_kg" })?;
+        let bar_kg = values.require("bar_kg")?;
         let bar = if bar_kg > 0.0 {
             Some(LoadKg::try_new(bar_kg).map_err(|_| Invalid { field: "bar_kg" })?)
         } else {
@@ -170,27 +172,15 @@ fn spreads() -> Vec<NamedSpread> {
 /// The body the squat ran on: each length as scaled (measured or table) and
 /// the dorsiflexion (measured or standard).
 fn used_body(body: &Body, measures: &BodyMeasures, ankle: Dorsiflexion) -> Vec<UsedMeasure> {
-    let length = |key, value| UsedMeasure {
-        key,
-        value,
-        source: if measures.get(key).is_some() {
+    let mut used = used_lengths(body, measures, &BODY);
+    used.push(UsedMeasure {
+        key: "dorsiflexion_deg",
+        value: ankle.degrees(),
+        source: if measures.dorsiflexion().is_some() {
             Source::Measured
         } else {
-            Source::Table
+            Source::Standard
         },
-    };
-    vec![
-        length("thigh", body.thigh()),
-        length("shank", body.shank()),
-        length("trunk", body.trunk()),
-        UsedMeasure {
-            key: "dorsiflexion_deg",
-            value: ankle.degrees(),
-            source: if measures.dorsiflexion().is_some() {
-                Source::Measured
-            } else {
-                Source::Standard
-            },
-        },
-    ]
+    });
+    used
 }
