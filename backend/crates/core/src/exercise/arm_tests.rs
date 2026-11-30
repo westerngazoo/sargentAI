@@ -93,6 +93,19 @@ fn number(key: &str, n: f64) -> (String, Value) {
     (key.to_owned(), Value::Number(n))
 }
 
+fn choice(key: &str, option: &str) -> (String, Value) {
+    (key.to_owned(), Value::Choice(option.to_owned()))
+}
+
+/// How many hands share the pushdown's stack, from the served settings.
+fn hands(r: &ExerciseRange) -> f64 {
+    match r.settings.choice("hands") {
+        Some("one") => 1.0,
+        Some("two") => 2.0,
+        other => panic!("hands: {other:?}"),
+    }
+}
+
 /// `id`'s range for the standard body under `values`, at `frames` frames.
 fn range(id: &str, values: &[(String, Value)], frames: u16) -> ExerciseRange {
     let model = find(id).unwrap_or_else(|| panic!("{id} is in the library"));
@@ -160,7 +173,8 @@ fn assert_matches_by_hand(id: &str, r: &ExerciseRange) {
             hand_curl(upper, e, setting(r, "dumbbell_kg"))
         } else {
             let pulley = (setting(r, "pulley_ahead_m"), setting(r, "pulley_height_m"));
-            hand_pushdown(upper, e, pulley, setting(r, "stack_kg"))
+            // Each arm takes its share of the stack (66-c2, owner).
+            hand_pushdown(upper, e, pulley, setting(r, "stack_kg") / hands(r))
         };
         let what = |joint: &str| format!("{id} frame {i} {joint}");
         assert_close(moment(r, i, Joint::Elbow).0, elbow, 1e-9, &what("elbow"));
@@ -345,6 +359,7 @@ fn the_pushdown_with_the_pulley_above_the_hand_matches_the_hand_sum() {
             number("pulley_ahead_m", a.l_fh),
             number("pulley_height_m", 2.2),
             number("stack_kg", stack),
+            choice("hands", "one"),
         ],
         2,
     );
@@ -382,6 +397,7 @@ fn the_pushdown_follows_the_cable_s_direction() {
             number("pulley_ahead_m", pulley_ahead),
             number("pulley_height_m", pulley_height),
             number("stack_kg", stack),
+            choice("hands", "one"),
         ],
         2,
     );
@@ -474,11 +490,16 @@ fn every_parameter_at_both_ends_matches_the_closed_forms() {
     for id in ["dumbbell_curl", "triceps_pushdown"] {
         let d = find(id).unwrap_or_else(|| panic!("{id}")).describe();
         for p in &d.parameters {
-            let ParameterKind::Number { min, max, .. } = p.kind else {
-                panic!("{id}.{}: arm parameters are numbers", p.key);
+            let values: Vec<(String, Value)> = match &p.kind {
+                ParameterKind::Number { min, max, .. } => {
+                    vec![number(p.key, *min), number(p.key, *max)]
+                }
+                ParameterKind::Choice { options, .. } => {
+                    options.iter().map(|o| choice(p.key, o)).collect()
+                }
             };
-            for end in [min, max] {
-                assert_matches_by_hand(id, &range(id, &[number(p.key, end)], 5));
+            for value in values {
+                assert_matches_by_hand(id, &range(id, &[value], 5));
             }
         }
     }
@@ -568,4 +589,49 @@ fn an_arm_request_is_validated_against_its_own_description() {
         field("triceps_pushdown", &[number("pulley_height_m", 1.4)], &[]),
         Some("pulley_height_m")
     );
+}
+
+/// 66-c2 (owner): the pushdown's stack is shared by `hands`, two by default
+/// (the usual bar or rope); each arm's cable pulls with `stack_kg·g / hands`.
+/// So two hands on 40 kg is one hand on 20 kg, at every frame and joint.
+#[test]
+fn two_hands_share_the_stack() {
+    let push = find("triceps_pushdown")
+        .unwrap_or_else(|| panic!("pushdown"))
+        .describe();
+    let hands_param = push
+        .parameters
+        .iter()
+        .find(|p| p.key == "hands")
+        .unwrap_or_else(|| panic!("a hands control"));
+    assert_eq!(
+        hands_param.kind,
+        ParameterKind::Choice {
+            options: &["one", "two"],
+            default: Some("two"),
+        }
+    );
+    assert_eq!(hands_param.group, super::Group::Load);
+    let two = range(
+        "triceps_pushdown",
+        &[number("stack_kg", 40.0), choice("hands", "two")],
+        9,
+    );
+    let one = range(
+        "triceps_pushdown",
+        &[number("stack_kg", 20.0), choice("hands", "one")],
+        9,
+    );
+    for i in 0..9 {
+        for joint in [Joint::Elbow, Joint::Shoulder] {
+            assert_close(
+                moment(&two, i, joint).0,
+                moment(&one, i, joint).0,
+                1e-12,
+                &format!("frame {i} {joint:?}"),
+            );
+        }
+    }
+    let default = range("triceps_pushdown", &[], 2);
+    assert_eq!(default.settings.choice("hands"), Some("two"));
 }
