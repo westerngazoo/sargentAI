@@ -595,3 +595,104 @@ async fn an_arm_range_serves_the_elbow_and_shoulder(pool: PgPool) {
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert_eq!(body, validation("dorsiflexion_deg"));
 }
+
+// ---------------------------------------------------------------------------
+// R-0069 slice 69-a (SPEC-0069 §2.12) — `body_lengths` and `work_j`
+// ---------------------------------------------------------------------------
+
+/// Every length of the body a range ran on, in the served order.
+const BODY_LENGTH_KEYS: [&str; 7] = [
+    "thigh",
+    "shank",
+    "trunk",
+    "upper_arm",
+    "forearm",
+    "ankle_height",
+    "wrist_to_grip",
+];
+
+/// `body_lengths` is an array of exactly `{key, value, source}` objects, the
+/// seven keys in order, every value a positive number; returns each key's
+/// (value, source).
+fn served_lengths(body: &Value) -> Vec<(String, f64, String)> {
+    let lengths = body["body_lengths"]
+        .as_array()
+        .unwrap_or_else(|| panic!("body_lengths is an array: {body}"));
+    let served: Vec<(String, f64, String)> = lengths
+        .iter()
+        .map(|m| {
+            let object = m.as_object().unwrap_or_else(|| panic!("an object: {m}"));
+            let mut fields: Vec<&str> = object.keys().map(String::as_str).collect();
+            fields.sort_unstable();
+            assert_eq!(fields, ["key", "source", "value"], "{m}");
+            (
+                m["key"].as_str().unwrap().to_owned(),
+                f(&m["value"]),
+                m["source"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    let keys: Vec<&str> = served.iter().map(|(k, _, _)| k.as_str()).collect();
+    assert_eq!(keys, BODY_LENGTH_KEYS, "{body}");
+    assert!(served.iter().all(|(_, v, _)| *v > 0.0), "{body}");
+    served
+}
+
+/// SPEC-0069 §2.12 — a loaded squat's response carries the body it ran on,
+/// measured lengths as given, and its work as a number: the bar's weight
+/// times its rise over the served frames.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_loaded_squat_serves_its_body_lengths_and_its_work(pool: PgPool) {
+    let (app, auth) = authed_app(pool).await;
+    let (status, body) = post(&app, SQUAT_RANGE, Some(&auth), valid()).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let lengths = served_lengths(&body);
+    let sources: Vec<&str> = lengths.iter().map(|(_, _, s)| s.as_str()).collect();
+    assert_eq!(
+        sources,
+        ["measured", "measured", "table", "table", "table", "table", "table"]
+    );
+    assert_eq!(lengths[0].1, 0.45, "thigh as given");
+    assert_eq!(lengths[1].1, 0.42, "shank as given");
+
+    let bar_y: Vec<f64> = body["frames"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|frame| {
+            let bar = frame["points"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["name"] == "bar")
+                .unwrap_or_else(|| panic!("a bar in {frame}"));
+            f(&bar["at"]["y"])
+        })
+        .collect();
+    let top = bar_y.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let bottom = bar_y.iter().copied().fold(f64::INFINITY, f64::min);
+    let want = 84.0 * 9.81 * (top - bottom);
+    let got = f(&body["work_j"]);
+    assert!((got - want).abs() <= 1e-9, "work {got} vs {want}");
+}
+
+/// SPEC-0069 §2.12 — no bar, or an empty one, is no work: `work_j` is
+/// present and `null` for the curl, the pushdown and the 0 kg squat, and
+/// each still serves its body's lengths, all from the table.
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_bar_or_an_empty_one_serves_a_null_work(pool: PgPool) {
+    let (app, auth) = authed_app(pool).await;
+    let standard = json!({"height_m": 1.75, "mass_kg": 75.0, "frames": 5});
+    for id in ["dumbbell_curl", "triceps_pushdown", "back_squat"] {
+        let path = format!("/exercise-models/{id}/range");
+        let (status, body) = post(&app, &path, Some(&auth), standard.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{id}: {body}");
+        assert_eq!(body.get("work_j"), Some(&Value::Null), "{id}: {body}");
+        let lengths = served_lengths(&body);
+        assert!(
+            lengths.iter().all(|(_, _, s)| s == "table"),
+            "{id}: {lengths:?}"
+        );
+    }
+}

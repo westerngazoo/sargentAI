@@ -6,7 +6,7 @@
 use serde::Serialize;
 
 use super::input::Invalid;
-use crate::biomech::{Body, Dorsiflexion, MeasuredLengths, Metres};
+use crate::biomech::{Body, Dorsiflexion, MeasuredLengths, Metres, WINTER};
 
 /// The standard body's weight-bearing ankle dorsiflexion, degrees.
 ///
@@ -151,6 +151,36 @@ pub(super) fn used_lengths(
             })
         })
         .collect()
+}
+
+/// Every length of `body`, in a fixed order (SPEC-0069 §2.12): the five a
+/// request may measure, `measured` when it did and `table` otherwise, then
+/// the ankle's height and the wrist-to-grip distance, always `table` (no
+/// measurement path). The grip is the hand's centre of mass, where the arm
+/// models place it.
+pub(super) fn body_lengths(body: &Body, measures: &BodyMeasures) -> Vec<UsedMeasure> {
+    let mut all = used_lengths(
+        body,
+        measures,
+        &["thigh", "shank", "trunk", "upper_arm", "forearm"],
+    );
+    all.push(UsedMeasure {
+        key: "ankle_height",
+        value: body.ankle_height(),
+        source: Source::Table,
+    });
+    all.push(UsedMeasure {
+        key: "wrist_to_grip",
+        value: wrist_to_grip(body),
+        source: Source::Table,
+    });
+    all
+}
+
+/// Wrist → the nominal grip, metres: the hand's centre of mass (Winter), where
+/// the arm models hold the load. The one place that says so.
+pub(super) fn wrist_to_grip(body: &Body) -> f64 {
+    WINTER.hand.com_from_proximal * body.hand()
 }
 
 /// The scaled body's length for a length key; the inverse of

@@ -9,7 +9,7 @@ use super::{
 };
 use crate::biomech::{
     scale, squat_range, Assumption, Dorsiflexion, FrameCount, Joint, MeasuredLengths, Metres,
-    RangeEnd, Rejection,
+    RangeEnd, Rejection, WINTER,
 };
 use crate::workout::LoadKg;
 
@@ -680,4 +680,268 @@ fn the_squat_serves_its_dorsiflexion_control_with_the_standard_value() {
         .iter()
         .filter(|m| m.unit == "m")
         .all(|m| m.standard.is_none()));
+}
+
+// ---------------------------------------------------------------------------
+// R-0069 slice 69-a (SPEC-0069 §2.12) — `body_lengths` and `work_j`
+// ---------------------------------------------------------------------------
+
+/// Gravity for the hand computations, m·s⁻²: the library's `g` (SPEC-0045
+/// §2.2), restated so the oracle does not read the crate's constant.
+const HAND_G: f64 = 9.81;
+
+/// Every length of the body a range ran on, in the served order.
+const BODY_LENGTH_KEYS: [&str; 7] = [
+    "thigh",
+    "shank",
+    "trunk",
+    "upper_arm",
+    "forearm",
+    "ankle_height",
+    "wrist_to_grip",
+];
+
+/// `key`'s length at `height_m` from Winter's table, by hand, independently
+/// of `scale`: each row's fraction times height; the ankle's height its own
+/// fraction; the grip the hand's centre of mass beyond the wrist
+/// (`com_from_proximal · hand`, where the arm models hold the load).
+fn table_length_by_hand(key: &str, height_m: f64) -> f64 {
+    let row = |fraction: Option<f64>| fraction.unwrap_or_else(|| panic!("{key}: a table length"));
+    let fraction = match key {
+        "thigh" => row(WINTER.thigh.length_fraction_of_height),
+        "shank" => row(WINTER.shank.length_fraction_of_height),
+        "trunk" => row(WINTER.trunk.length_fraction_of_height),
+        "upper_arm" => row(WINTER.upper_arm.length_fraction_of_height),
+        "forearm" => row(WINTER.forearm.length_fraction_of_height),
+        "ankle_height" => WINTER.ankle_height.fraction_of_height,
+        "wrist_to_grip" => {
+            WINTER.hand.com_from_proximal * row(WINTER.hand.length_fraction_of_height)
+        }
+        other => panic!("not a body length: {other}"),
+    };
+    fraction * height_m
+}
+
+/// `id`'s range for a `height_m`, `mass_kg` lifter who measured `measured`,
+/// under `values`, at `n` frames: validated and scaled as the API does.
+fn library_range(
+    id: &str,
+    height_m: f64,
+    mass_kg: f64,
+    measured: &[(&str, f64)],
+    values: &[(String, Value)],
+    n: u16,
+) -> super::ExerciseRange {
+    let model = find(id).unwrap_or_else(|| panic!("{id} is in the library"));
+    let body_in: Vec<(String, f64)> = measured.iter().map(|&(k, v)| (k.to_owned(), v)).collect();
+    let valid =
+        validate(&model.describe(), values, &body_in).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+    let body = scale(Metres(height_m), mass_kg, &valid.body.lengths());
+    let frames = FrameCount::new(n).unwrap_or_else(|| panic!("frame count"));
+    model
+        .range(&body, &valid.body, &valid.settings, frames)
+        .unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+/// `r.body_lengths` against the hand table at `height_m`, with `measured`
+/// keys at their given value and `Source::Measured`, every other key the
+/// table's with `Source::Table`; keys exactly [`BODY_LENGTH_KEYS`], in order.
+fn assert_body_lengths(
+    what: &str,
+    r: &super::ExerciseRange,
+    height_m: f64,
+    measured: &[(&str, f64)],
+) {
+    let keys: Vec<&str> = r.body_lengths.iter().map(|m| m.key).collect();
+    assert_eq!(keys, BODY_LENGTH_KEYS, "{what}: keys and order");
+    for m in &r.body_lengths {
+        let given = measured.iter().find(|(k, _)| *k == m.key).map(|&(_, v)| v);
+        let (want, source) = given.map_or_else(
+            || (table_length_by_hand(m.key, height_m), Source::Table),
+            |v| (v, Source::Measured),
+        );
+        assert!(
+            (m.value - want).abs() <= 1e-12,
+            "{what}: {} = {} vs {want}",
+            m.key,
+            m.value
+        );
+        assert_eq!(m.source, source, "{what}: {}'s source", m.key);
+    }
+}
+
+/// SPEC-0069 §2.12 — the standard body (nothing measured): every model
+/// serves all seven lengths, in order, each the table's.
+#[test]
+fn every_model_serves_the_standard_body_s_lengths_from_the_table() {
+    for model in library() {
+        let id = model.describe().id;
+        let r = library_range(id, 1.75, 75.0, &[], &[], 5);
+        assert_body_lengths(id, &r, 1.75, &[]);
+    }
+}
+
+/// SPEC-0069 §2.12 — a measured body: the lengths the request gave are
+/// served as given and `measured`; the rest, and always `ankle_height` and
+/// `wrist_to_grip` (no measurement path), are the table's. Each model gets
+/// only lengths its description accepts; a length it does not accept is
+/// still served, from the table.
+#[test]
+fn every_model_serves_a_measured_body_s_lengths_with_their_source() {
+    let cases: [(&str, &[(&str, f64)]); 3] = [
+        ("back_squat", &[("thigh", 0.45), ("shank", 0.42)]),
+        ("dumbbell_curl", &[("forearm", 0.27)]),
+        ("triceps_pushdown", &[("thigh", 0.45), ("forearm", 0.27)]),
+    ];
+    for (id, measured) in cases {
+        let r = library_range(id, 1.82, 84.0, measured, &[], 5);
+        assert_body_lengths(id, &r, 1.82, measured);
+    }
+}
+
+/// `r`'s bar heights over its served frames, every frame carrying a bar.
+fn served_bar_heights(r: &super::ExerciseRange) -> Vec<f64> {
+    r.frames
+        .iter()
+        .map(|f| {
+            f.points
+                .iter()
+                .find(|p| p.name == "bar")
+                .unwrap_or_else(|| panic!("a loaded frame draws its bar"))
+                .at
+                .y
+                .0
+        })
+        .collect()
+}
+
+/// `kg · g · (max y − min y)` over the served bar heights, by hand.
+fn work_by_hand(kg: f64, heights: &[f64]) -> f64 {
+    let top = heights.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let bottom = heights.iter().copied().fold(f64::INFINITY, f64::min);
+    kg * HAND_G * (top - bottom)
+}
+
+/// SPEC-0069 §2.12 — the loaded squat's work is `m·g·h`, `h` the bar's rise
+/// between the deepest and the highest served frames, for a measured lifter
+/// and a table-only one.
+#[test]
+fn the_loaded_squat_s_work_is_the_bar_s_weight_times_its_rise() {
+    /// Height, mass, body measures, bar.
+    type Lifter<'a> = (f64, f64, &'a [(&'a str, f64)], f64);
+    let lifters: [Lifter; 2] = [
+        (
+            1.78,
+            77.0,
+            &[("thigh", 0.45), ("shank", 0.42), ("dorsiflexion_deg", 29.0)],
+            84.0,
+        ),
+        // Table lengths; SPEC-0066's 45° at 140 kg reaches the bottom.
+        (1.78, 77.0, &[("dorsiflexion_deg", 45.0)], 140.0),
+    ];
+    for (height, mass, measured, bar_kg) in lifters {
+        let what = format!("{height} m, {bar_kg} kg");
+        let r = library_range(
+            "back_squat",
+            height,
+            mass,
+            measured,
+            &squat_values(bar_kg),
+            41,
+        );
+        assert_eq!(r.end, End::Complete, "{what}: premise");
+        let heights = served_bar_heights(&r);
+        assert_eq!(heights.len(), 41, "{what}");
+        let want = work_by_hand(bar_kg, &heights);
+        assert!(want > 0.0, "{what}: the bar rises");
+        let got = r
+            .work_j
+            .unwrap_or_else(|| panic!("{what}: a loaded bar has work"));
+        assert!((got - want).abs() <= 1e-9, "{what}: {got} vs {want}");
+    }
+}
+
+/// SPEC-0069 §2.12 — a range that stops part-way gives the work of what it
+/// reached: `h` over the served frames only. SPEC-0045 R10's loaded input
+/// (1.75 m, 80 kg, 100 kg, 13.6°): the bottom balances, the convention
+/// passes horizontal on the way, so the range stops.
+#[test]
+fn a_stopped_squat_s_work_counts_only_the_served_frames() {
+    let r = library_range(
+        "back_squat",
+        1.75,
+        80.0,
+        &[("dorsiflexion_deg", 13.6)],
+        &squat_values(100.0),
+        41,
+    );
+    assert!(
+        matches!(
+            r.end,
+            End::Stopped {
+                reason: Reason::ConventionPassesHorizontal,
+                ..
+            }
+        ),
+        "premise: SPEC-0045 R10's loaded case stops, got {:?}",
+        r.end
+    );
+    let heights = served_bar_heights(&r);
+    assert!(
+        heights.len() > 1 && heights.len() < 41,
+        "premise: a prefix of frames, got {}",
+        heights.len()
+    );
+    let want = work_by_hand(100.0, &heights);
+    assert!(want > 0.0, "the bar rises over the prefix");
+    let got = r.work_j.unwrap_or_else(|| panic!("a loaded bar has work"));
+    assert!((got - want).abs() <= 1e-9, "{got} vs {want}");
+}
+
+/// SPEC-0069 §2.12 — «solo la barra» has nothing to count: the squat at
+/// 0 kg serves no work.
+#[test]
+fn the_bodyweight_squat_serves_no_work() {
+    let r = library_range("back_squat", 1.75, 75.0, &[], &squat_values(0.0), 21);
+    assert_eq!(r.end, End::Complete, "premise");
+    assert_eq!(r.work_j, None);
+}
+
+/// SPEC-0069 §2.12 — `work_j` is on the wire as `null` when absent, not
+/// skipped; `body_lengths` as `{key, value, source}` objects.
+#[test]
+fn the_new_fields_serialize_for_the_client() {
+    let r = library_range("back_squat", 1.75, 75.0, &[], &squat_values(0.0), 3);
+    let json = serde_json::to_value(&r).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(json.get("work_j"), Some(&serde_json::Value::Null), "{json}");
+    assert_eq!(
+        json["body_lengths"][0],
+        serde_json::json!({
+            "key": "thigh",
+            "value": table_length_by_hand("thigh", 1.75),
+            "source": "table"
+        })
+    );
+}
+
+/// SPEC-0069 §2.12 — a rejected range serves no frames, so no rise and no
+/// work, even with a loaded bar; its body's lengths are still served, as
+/// `body` is.
+#[test]
+fn a_rejected_squat_serves_no_work_and_still_its_lengths() {
+    let r = library_range(
+        "back_squat",
+        1.75,
+        80.0,
+        &[("dorsiflexion_deg", 0.0)],
+        &squat_values(100.0),
+        41,
+    );
+    assert!(
+        matches!(r.end, End::Rejected { .. }),
+        "premise: no dorsiflexion cannot reach depth, got {:?}",
+        r.end
+    );
+    assert_eq!(r.work_j, None);
+    assert_body_lengths("rejected squat", &r, 1.75, &[]);
 }

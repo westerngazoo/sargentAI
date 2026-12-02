@@ -7,7 +7,7 @@
 //! (ankle height + shank + thigh + trunk, the segment sums the squat's upright
 //! uses), so "my body" moves where a pulley pulls from.
 
-use super::body::{used_lengths, BodyMeasures};
+use super::body::{body_lengths, used_lengths, wrist_to_grip, BodyMeasures};
 use super::description::{Group, Parameter, ParameterKind};
 use super::input::Values;
 use super::range::{End, ExerciseRange, Frame, NamedAngle, NamedPoint, NamedSpread};
@@ -116,6 +116,8 @@ pub(super) fn arm_range(
             metres: Metres(GRIP_SPREAD_M),
         }],
         body: used_lengths(body, measures, body_keys),
+        body_lengths: body_lengths(body, measures),
+        work_j: None,
         assumptions: match load {
             ArmLoad::Dumbbell { .. } => vec![Assumption::InterpolatedMotion],
             ArmLoad::Cable { .. } => vec![
@@ -191,7 +193,7 @@ fn posture(body: &Body, upper_arm_deg: f64, elbow_deg: f64, nudge: f64) -> ArmPo
     let fore = hanging(upper_arm_deg + elbow_deg);
     let elbow = ahead(shoulder, upper, body.upper_arm());
     let wrist = ahead(elbow, fore, body.forearm());
-    let hand_com = WINTER.hand.com_from_proximal * body.hand();
+    let hand_com = wrist_to_grip(body);
     ArmPosture {
         shoulder,
         elbow,

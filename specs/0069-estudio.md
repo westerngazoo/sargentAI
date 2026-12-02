@@ -180,17 +180,17 @@ the crate:
 
 | `motoreel-humano` field | From `body_lengths` |
 |---|---|
-| `Medidas::muslo` | `thigh_m` |
-| `Medidas::espinilla` | `shank_m` |
-| `Medidas::tobillo` | `ankle_height_m` |
-| `TramosBrazo::brazo` | `upper_arm_m` |
-| `TramosBrazo::antebrazo` | `forearm_m + wrist_to_grip_m` |
-| `Base::alto_hombro` | `ankle_height_m + shank_m + thigh_m + trunk_m` |
+| `Medidas::muslo` | `thigh` |
+| `Medidas::espinilla` | `shank` |
+| `Medidas::tobillo` | `ankle_height` |
+| `TramosBrazo::brazo` | `upper_arm` |
+| `TramosBrazo::antebrazo` | `forearm + wrist_to_grip` |
+| `Base::alto_hombro` | `ankle_height + shank + thigh + trunk` |
 | `Base::hombro_agarre` | `brazo + antebrazo` |
-| `Medidas::tronco` | `sqrt(trunk_m² − dz²)`, `dz` the shoulder's rest offset ahead of the hip at the scale `Base` gives |
+| `Medidas::tronco` | `sqrt(trunk² − dz²)`, `dz` the shoulder's rest offset ahead of the hip at the scale `Base` gives |
 
-The order breaks the cycle: `Base` first (with `trunk_m`), then `dz` at that
-scale, then `tronco`, so the drawn hip-to-shoulder distance is `trunk_m`
+The order breaks the cycle: `Base` first (with `trunk`), then `dz` at that
+scale, then `tronco`, so the drawn hip-to-shoulder distance is `trunk`
 (`human-figure.md` §4: `L = hypot(tronco, dz)`). `PoseSagital` places the
 hip, knee and ankle itself, so the floor condition of `Angulos` does not
 apply. An `ErrorMedidas` becomes a refusal on screen naming the field
@@ -322,10 +322,14 @@ Two fields added to `ExerciseRange`, served by every model; additive, so
 SPEC-0066's clients are unaffected (SPEC-0066 gets a changelog line):
 
 - `body_lengths`: every length of the body the range was computed on (the
-  library knows nothing of figures, hence the neutral name):
-  `height_m`, `thigh_m`, `shank_m`, `trunk_m`, `upper_arm_m`, `forearm_m`,
-  `ankle_height_m` and `wrist_to_grip_m`, each with its `Source` (measured,
-  table, standard). The library already holds all of them in `Body`; today
+  library knows nothing of figures, hence the neutral name), as
+  `UsedMeasure`s in metres with the keys `thigh`, `shank`, `trunk`,
+  `upper_arm`, `forearm`, `ankle_height` and `wrist_to_grip` (the grip at
+  the hand's centre of mass, as the arm models place it), each with its
+  `Source`: measured when the request gave it, table otherwise (the last two
+  have no measurement path). No height: the figure does not need it
+  (`alto_hombro` is a sum of lengths, §2.6). The library already holds all
+  of them in `Body`; today
   `body` reports only the measures each model uses. The Estudio draws from
   `body_lengths`; the sheet (§2.9) states `body`, what the model used.
 - `work_j`: `Option<f64>`, for a model with a bar and a bar load above zero:
@@ -538,3 +542,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   `body`, `work_j` at 0 kg and on a stopped range, 69-f and 69-g split, when
   QA can run).
 - 2026-12-02 — accepted by the owner with §5's proposals.
+- 2026-12-02 — §2.12 at the 69-a code outline: `body_lengths` uses the
+  library's `UsedMeasure` keys and serves no height (owner, 2026-12-02).

@@ -2,7 +2,8 @@
 //! `biomech::squat_range`, with its numbers unchanged.
 
 use super::body::{
-    body_measures, used_lengths, BodyMeasures, Source, UsedMeasure, STANDARD_DORSIFLEXION_DEG,
+    body_lengths, body_measures, used_lengths, BodyMeasures, Source, UsedMeasure,
+    STANDARD_DORSIFLEXION_DEG,
 };
 use super::description::{Description, Equipment, Group, Parameter, ParameterKind};
 use super::input::{Invalid, Values};
@@ -10,7 +11,7 @@ use super::range::{End, ExerciseRange, Frame, NamedAngle, NamedPoint, NamedSprea
 use super::{ExerciseModel, LibraryError};
 use crate::biomech::{
     squat_range, Assumption, Body, Dorsiflexion, FrameCount, Joint, Metres, ModelError, RangeEnd,
-    RangeFrame, COM_PLACEMENT_SPREAD_M, L5S1_PLACEMENT_SPREAD_M,
+    RangeFrame, COM_PLACEMENT_SPREAD_M, G, L5S1_PLACEMENT_SPREAD_M,
 };
 use crate::technique::Lift;
 use crate::workout::LoadKg;
@@ -94,6 +95,7 @@ impl ExerciseModel for BackSquat {
             ),
             Err(ModelError::Kernel(e)) => return Err(e.into()),
         };
+        let work = work_j(bar, &frames);
         Ok(ExerciseRange {
             end,
             frames,
@@ -101,8 +103,26 @@ impl ExerciseModel for BackSquat {
             spreads: spreads(),
             body: used_body(body, measures, ankle),
             assumptions: with_standard(assumptions),
+            body_lengths: body_lengths(body, measures),
+            work_j: work,
         })
     }
+}
+
+/// The work on the bar during the rise, J (SPEC-0069 §2.12): `bar · g · h`,
+/// `h` the served `bar` points' rise. `None` for an empty bar (`bar` is
+/// `None`, as the model takes it) or no frames (a rejected range).
+fn work_j(bar: Option<LoadKg>, frames: &[Frame]) -> Option<f64> {
+    let kg = bar?.get();
+    let heights = frames
+        .iter()
+        .flat_map(|f| f.points.iter())
+        .filter(|p| p.name == "bar")
+        .map(|p| p.at.y.0);
+    let (low, high) = heights.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), y| {
+        (l.min(y), h.max(y))
+    });
+    (high >= low).then_some(kg * G * (high - low))
 }
 
 /// The squat's end in the library's terms. Pure, so every case is testable,

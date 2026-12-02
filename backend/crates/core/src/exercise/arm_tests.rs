@@ -643,3 +643,63 @@ fn two_hands_share_the_stack() {
     let default = range("triceps_pushdown", &[], 2);
     assert_eq!(default.settings.choice("hands"), Some("two"));
 }
+
+// ---------------------------------------------------------------------------
+// R-0069 slice 69-a (SPEC-0069 §2.12) — no bar, no work
+// ---------------------------------------------------------------------------
+
+/// The arm models have no bar, so they serve no work, whatever their load:
+/// the defaults, and each at its heaviest.
+#[test]
+fn the_arm_models_serve_no_work() {
+    let cases = [
+        ("dumbbell_curl", vec![]),
+        ("dumbbell_curl", vec![number("dumbbell_kg", 100.0)]),
+        ("triceps_pushdown", vec![]),
+        ("triceps_pushdown", vec![number("stack_kg", 100.0)]),
+    ];
+    for (id, values) in cases {
+        let r = range(id, &values, 5);
+        assert_eq!(r.end, End::Complete, "{id} {values:?}: premise");
+        assert_eq!(r.work_j, None, "{id} {values:?}");
+    }
+}
+
+/// SPEC-0069 §2.12 — `wrist_to_grip` is where the arm models put the grip:
+/// in every served frame of the curl and the pushdown, the served `hand`
+/// (and the curl's `dumbbell`, at the nominal grip) lies that far from the
+/// served `wrist`. Ties the served length to the drawing it feeds, not to
+/// a formula.
+#[test]
+fn wrist_to_grip_is_where_the_arm_models_grip() {
+    for (id, held) in [
+        ("dumbbell_curl", vec!["hand", "dumbbell"]),
+        ("triceps_pushdown", vec!["hand"]),
+    ] {
+        let r = range(id, &[], 9);
+        let served = r
+            .body_lengths
+            .iter()
+            .find(|m| m.key == "wrist_to_grip")
+            .unwrap_or_else(|| panic!("{id}: wrist_to_grip served"))
+            .value;
+        for (i, f) in r.frames.iter().enumerate() {
+            let at = |name: &str| {
+                f.points
+                    .iter()
+                    .find(|p| p.name == name)
+                    .unwrap_or_else(|| panic!("{id} frame {i}: {name}"))
+                    .at
+            };
+            let wrist = at("wrist");
+            for name in &held {
+                let p = at(name);
+                let d = (p.x.0 - wrist.x.0).hypot(p.y.0 - wrist.y.0);
+                assert!(
+                    (d - served).abs() <= 1e-12,
+                    "{id} frame {i}: |wrist − {name}| = {d}, served {served}"
+                );
+            }
+        }
+    }
+}
