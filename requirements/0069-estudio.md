@@ -1,6 +1,6 @@
 # R-0069 — The Estudio: the 3D figure that shows each joint's moment, in the app and in the reels
 
-- **Status:** Draft
+- **Status:** Accepted (owner, 2026-12-02)
 - **Milestone:** M6 (the lift model, shown to the lifter)
 - **Owner:** see [`project-specifics.md`](../project-specifics.md)
 - **Created:** 2026-12-02
@@ -21,13 +21,11 @@
   [westerngazoo/rotorf-sico#211](https://github.com/westerngazoo/rotorf-sico/pull/211)).
 - **Related:** R-0068 (the gym studio, Draft): its OQ-3 asks how the 3D figure
   is drawn, which this requirement would answer; its AC13 is discussed in OQ-6.
-- **Realized by:** SPEC-0069 (not started: the requirement is a Draft)
+- **Realized by:** SPEC-0069 (to be written)
 - **QA:** `qa` agent run scoped to this requirement
 
-> **A draft for discussion.** The owner's decisions of 2026-12-01 are fixed
-> (Rust draws everything, the crate lives here, the reels use the VS mode).
-> Everything else is written for the proposals in §5, and a criterion that
-> hangs on an open question names it.
+> **Accepted with §5's proposals** (owner, 2026-12-02). A criterion that
+> names an open question follows that question's answer.
 
 ## 1. Statement
 
@@ -320,6 +318,8 @@ engine answered.
   `fitai-core` only if a second reason appears; pulling all of it by path
   costs rotorf-sico nothing at run time.
 
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **OQ-2. Where the app takes the brand tokens from.** The palette is
   rotorf-sico's `brand/palette.toml` (the `monito-*` tokens) and its fonts and
   shapes are in `brand/rf-marca`, a crate that also pulls motoreel-typeset,
@@ -338,6 +338,8 @@ engine answered.
   embedded: their licences must allow shipping them in a store app (to be
   checked in the spec).
 
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **OQ-3. Where the crate runs.** Rust draws and Flutter hosts (owner). A
   drag that turns the figure needs a frame in a few milliseconds, so:
   - (a) **On the device.** WebAssembly in the web build; a native library on
@@ -353,12 +355,16 @@ engine answered.
   Proposal: (a), web first (wasm), native after a measurement on a mid-range
   Android phone, with ADR 0003 "drawing on the device".
 
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **OQ-4. The build chain.** motoreel depends on garust by the path
   `../../../garust`; fitAI pins garust by git rev. As a git or path
   dependency of fitAI, motoreel's own path would not resolve in fitAI's CI.
   Proposal: a motoreel requirement to depend on garust by git rev; `estudio`
   exchanges plain numbers with `fitai-core`, never garust types, so two garust
   revisions in one build do not meet.
+
+  *Answered 2026-12-02 (owner): the proposal.*
 
 - **OQ-5. The measurements the figure needs and fitAI does not take.**
   `alto_hombro`, `hombro_agarre` and `tobillo` are not among R-0067's segments
@@ -367,6 +373,8 @@ engine answered.
   same table as the standard body, and say so on screen (AC10). Measuring them
   is a later change to R-0058.
 
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **OQ-6. R-0067 and R-0068.** Is the Estudio its own screen, or the figure
   of R-0067's interactive model? Proposal: its own screen first (it is what
   the reels record); R-0067's screen adopts the figure in a later slice, and
@@ -374,20 +382,28 @@ engine answered.
   force, effort or activation; the joint-moment colour here is none of those,
   but the wording should say so (a cross-reference for R-0068's owner).
 
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **OQ-7. Where the lift time comes from.** Power needs a measured time.
   Proposal: the state keeps `medir_tiempo`, and the app offers no stopwatch in
   this requirement, so power does not appear in the app until a source exists
   (the lifter's video, R-0044/R-0065). A reel script may set a time only if it
   names its measurement.
 
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **OQ-8. The near tie.** 242 against 234 N·m dims B as if it lost clearly.
   Proposal (from the comparador): show «≈» and keep both lit below a 5 %
   difference.
+
+  *Answered 2026-12-02 (owner): the proposal.*
 
 - **OQ-9. The camera's elevation.** Proposal: fixed at 1° in this
   requirement; a vertical drag does nothing. Free elevation would cross
   `motoreel-humano`'s limit for the head (painted after the neck, right only
   above the waist and in front).
+
+  *Answered 2026-12-02 (owner): the proposal.*
 
 - **OQ-10. The first exercises and groups.** The library serves the squat,
   the dumbbell curl and the triceps pushdown; the lat pulldown, the 45° leg
@@ -395,6 +411,8 @@ engine answered.
   the single-figure mode on the three served exercises, and VS with the leg
   group (squat against the leg press, or the hack squat) once the second leg
   exercise lands.
+
+  *Answered 2026-12-02 (owner): the proposal.*
 
 ## 6. Decision log
 
@@ -405,7 +423,9 @@ engine answered.
 | 2026-12-01 | The Estudio's reels are "X against Y": the screen has a VS mode. | Owner, same record. |
 | 2026-12-02 | The app's public name is «Físico Buen Físico App». | Owner, rotorf-sico decision log, 2026-12-02. |
 | 2026-12-02 | Recorded as a Draft; a new requirement, not an amendment of R-0067 or R-0068. | R-0067 is Accepted and in spec review; R-0068 is a Draft about saving. This adds the drawing crate, its modes and the reel path, and proposes cross-references instead of editing them. |
+| 2026-12-02 | Accepted, with the proposal of every open question: OQ-1 (a) fitAI's library is the one source of numbers, the reels included; OQ-2 (c) the crate owns a copy of the tokens with a drift test in rotorf-sico; OQ-3 (a) the crate runs on the device, web first, through ADR 0003; OQ-4 a motoreel requirement for garust by git rev; OQ-5 derived lengths from the table; OQ-6 its own screen first; OQ-7 no stopwatch, so no power in the app yet; OQ-8 «≈» below 5 %; OQ-9 elevation fixed at 1°; OQ-10 single figure on the served exercises, VS with the leg group once a second leg exercise lands. | Owner, 2026-12-02: «si», to "¿Me das el OK y las respuestas a las preguntas abiertas?" after the proposals and their consequences (the reels' published numbers move where the models disagree) were laid out. |
 
 ## Changelog
 
 - 2026-12-02 — created (Draft).
+- 2026-12-02 — accepted by the owner with §5's proposals.
