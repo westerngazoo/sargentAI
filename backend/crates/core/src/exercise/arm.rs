@@ -7,7 +7,7 @@
 //! (ankle height + shank + thigh + trunk, the segment sums the squat's upright
 //! uses), so "my body" moves where a pulley pulls from.
 
-use super::body::{used_lengths, BodyMeasures};
+use super::body::{body_lengths, used_lengths, BodyMeasures};
 use super::description::{Group, Parameter, ParameterKind};
 use super::input::Values;
 use super::range::{End, ExerciseRange, Frame, NamedAngle, NamedPoint, NamedSpread};
@@ -116,6 +116,8 @@ pub(super) fn arm_range(
             metres: Metres(GRIP_SPREAD_M),
         }],
         body: used_lengths(body, measures, body_keys),
+        body_lengths: body_lengths(body, measures),
+        work_j: None,
         assumptions: match load {
             ArmLoad::Dumbbell { .. } => vec![Assumption::InterpolatedMotion],
             ArmLoad::Cable { .. } => vec![

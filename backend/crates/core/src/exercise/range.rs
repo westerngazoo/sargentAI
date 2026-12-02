@@ -24,6 +24,14 @@ pub struct ExerciseRange {
     pub body: Vec<UsedMeasure>,
     /// What readings across the frames hold under.
     pub assumptions: Vec<Assumption>,
+    /// Every length of the body the range ran on, so a client can draw that
+    /// body (SPEC-0069 §2.12). `body` stays what the model used; this is the
+    /// whole body, in [`super::body::body_lengths`]'s order.
+    pub body_lengths: Vec<UsedMeasure>,
+    /// The work on the bar during the rise, J: `m · g · h`, `h` the bar's rise
+    /// over the served frames (SPEC-0069 §2.12). `None` without a bar, with an
+    /// empty one, or with no frames.
+    pub work_j: Option<f64>,
 }
 
 /// A placement spread, by name (SPEC-0045 §2.8, SPEC-0066 §2.3.1).
