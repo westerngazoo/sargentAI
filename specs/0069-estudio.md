@@ -1,6 +1,6 @@
 # SPEC-0069 — The Estudio crate: state, drawing, reel and the Flutter host
 
-- **Status:** Draft (revision 3: the architect's re-review applied)
+- **Status:** Accepted (owner, 2026-12-02; revision 3, after two architect rounds)
 - **Realizes:** R-0069
 - **Author:** Claude, with the owner
 - **Created:** 2026-12-02
@@ -411,26 +411,37 @@ pub fn cuadro(estado: &Estado, t: f64) -> Vec<Prim2> { /* escena + tablero + con
 - **AC26's wording (owner).** One constructor through the library's JSON
   instead of two constructors compared by a test (§2.3). Proposal: accept,
   and record it in R-0069's decision log.
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **S-OQ-1. A third stack at the root.** `estudio/` is a Rust workspace that
   is neither the backend nor the mobile app. Proposal: yes, with its own CI
   job (fmt, clippy, test, a `wasm32-unknown-unknown` build) and a line in
   `project-specifics.md`'s layout.
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **S-OQ-2. Arm exercises in 3D (owner).** (a) A motoreel requirement for a
   one-arm sagittal pose with its side (slice 69-0b); the arm exercises wait
   for it. (b) A pose of the crate's own (`human-figure.md` §4 allows one):
   rig code here. Proposal: (a), since rotorf-sico's reels need the same
   pose. This narrows R-0069 OQ-10's answer (the curl and the pushdown join
   later, not in the first release).
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **S-OQ-3. The colour table beyond glúteo and cuádriceps (`fisico`).** The
   pantorrilla against the ankle (the gastrocnemius crosses the knee), the
   bíceps against the elbow (both heads cross the shoulder), the tríceps (its
   long head crosses the shoulder), the deltoides and the dorsal against the
   shoulder. Proposal: v1 colours only glúteo and cuádriceps; every other row
   shows its number with its group uncoloured until `fisico` approves it.
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **S-OQ-4. The squat's load limit and scale (owner).** The reels' 0–500 N·m
   is passed at about 120 kg. Proposal: the screen offers up to 200 kg and the
   scale is whatever the test fixes for it, rounded up to 50 N·m.
+  *Answered 2026-12-02 (owner): the proposal.*
+
 - **S-OQ-5. `wasm-bindgen`** as the web bridge (§2.13), a new dependency.
+  *Answered 2026-12-02 (owner): the proposal.*
 
 ## 6. Slices and acceptance criteria
 
@@ -508,20 +519,22 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
-| 2026-12-02 | One constructor for the served data, from the library's JSON; rotorf-sico serializes `fitai-core`'s output with the API's `Serialize`. | R-0069 AC26 asks that the app's and rotorf-sico's inputs give equal values: one parser makes it true by construction, and the contract test guards the JSON. Pending the owner's OK on the wording (§5). |
+| 2026-12-02 | One constructor for the served data, from the library's JSON; rotorf-sico serializes `fitai-core`'s output with the API's `Serialize`. | R-0069 AC26 asks that the app's and rotorf-sico's inputs give equal values: one parser makes it true by construction, and the contract test guards the JSON. The owner accepted the wording on 2026-12-02. |
 | 2026-12-02 | No interpolation between served frames. | R-0069 AC18: a drawn posture the engine did not compute must not carry numbers; with no in-between frames, every drawn posture has its own. |
 | 2026-12-02 | The figure's lengths and the work come from the server (`body_lengths`, `work_j`); the crate holds no anthropometric table and no `g`. | Architect review: deriving them in the crate is physics on the device, against R-0069 AC26 and OQ-1. |
 | 2026-12-02 | The crate asks for data through effects returned by `aplicar`. | Architect review: changing body, load or exercise needs a new range, and Dart may hold no Estudio logic (AC27). |
+| 2026-12-02 | Accepted, with every proposal of §5: AC26's wording, `estudio/` as its own workspace at the root, the arm exercises after a motoreel one-arm pose, colour on glúteo and cuádriceps only until `fisico` reviews the rest, the squat's 200 kg screen limit with the scale the test fixes, `wasm-bindgen` for the web. | Owner, 2026-12-02: «si, acepto las propuestas». |
 
 ## Changelog
 
 - 2026-12-02 — created (Draft).
+- 2026-12-02 — revision 2: the architect's review applied (served `figure`
+  and `work_j`; effects; horizontal translation only; the `dz` order; the
+  screen's load limit; arm exercises after a motoreel pose; letters as
+  outlines with their licences; slices split; every AC mapped to a test).
 - 2026-12-02 — revision 3: the re-review applied (a ticket per request,
   stale answers dropped, a failure path, the drawn answer kept while
   waiting, the load per place in VS, `body_lengths` named neutrally beside
   `body`, `work_j` at 0 kg and on a stopped range, 69-f and 69-g split, when
   QA can run).
-- 2026-12-02 — revision 2: the architect's review applied (served `figure`
-  and `work_j`; effects; horizontal translation only; the `dz` order; the
-  screen's load limit; arm exercises after a motoreel pose; letters as
-  outlines with their licences; slices split; every AC mapped to a test).
+- 2026-12-02 — accepted by the owner with §5's proposals.
