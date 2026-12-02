@@ -181,7 +181,8 @@ pub enum Assumption {
     /// No balance is solved: the reported joints' moments do not depend on
     /// it (SPEC-0066 §2.5, R-0066 AC4 as amended by OQ-C).
     BalanceNotModelled,
-    /// The moments are one arm's: one arm's segments and one dumbbell or one
+    /// The moments are one arm's: one arm's segments and its dumbbell, or its
+    /// share of a cable's tension, the stack divided by the hands on the
     /// handle (SPEC-0066 §2.5).
     OneArm,
     /// The dumbbell, or the cable's attachment, sits at the hand's Winter
@@ -193,8 +194,8 @@ pub enum Assumption {
     /// convention, not an observed rep (SPEC-0066 §2.5).
     InterpolatedMotion,
     /// The cable station is generic, not a specific machine: the pulley's
-    /// position defaults are illustrative, and the tension is the stack's
-    /// weight, a 1:1 pulley without friction (a 2:1 station halves it)
+    /// position defaults are illustrative, and the cable's tension is the
+    /// stack's weight, a 1:1 pulley without friction (a 2:1 station halves it)
     /// (R-0066 AC3, OQ-A).
     GenericCableStation,
 }
