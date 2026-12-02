@@ -1,0 +1,540 @@
+# SPEC-0069 — The Estudio crate: state, drawing, reel and the Flutter host
+
+- **Status:** Accepted (owner, 2026-12-02; revision 3, after two architect rounds)
+- **Realizes:** R-0069
+- **Author:** Claude, with the owner
+- **Created:** 2026-12-02
+- **Depends on:** SPEC-0066 (the served range and description; this spec
+  adds two fields to the range, §2.12), ADR 0001 (garust), ADR 0003 (drawing
+  on the device). Outside: motoreel's `motoreel` and `motoreel-humano`
+  (R-0023, contract in motoreel's `docs/human-figure.md`).
+- **Module(s):** `estudio/` (a new Rust workspace: `estudio`, later
+  `estudio-web`); `backend/crates/core/src/exercise/` and the
+  `/exercise-models/:id/range` response (slice 69-a);
+  `mobile/lib/features/estudio/` (the Flutter host, slice 69-j).
+
+## 1. Motivation
+
+R-0069 asks for one Rust crate that draws the whole Estudio screen (the
+fitted 3D figure, its layers, the board, the cards, the controls) in two
+modes, app and reel, with a VS mode, from the numbers the server's library
+serves. This spec fixes where the crate lives, what the server must serve
+for it, the crate's types, how a served range becomes a fitted, posed,
+coloured figure, how a touch becomes an action and a request for data, how a
+reel is recorded, and how Flutter hosts it. Slices and their tests are in
+§6.
+
+## 2. Design
+
+### 2.1 Where it lives and what it depends on
+
+A new Cargo workspace at the repository root, `estudio/`, beside `backend/`
+and `mobile/`, with its own `Cargo.lock` and a copy of the backend's
+`rust-toolchain.toml` (S-OQ-1).
+
+- **Why not a member of `backend/`:** the API's Docker build resolves the
+  whole workspace, so motoreel would enter every API image build. The
+  Estudio never runs on the server (ADR 0003).
+- **Dependencies of `estudio`:** `motoreel` (default features off),
+  `motoreel-humano`, `ab_glyph` (glyph outlines, §2.10), `serde` +
+  `serde_json` (parsing the served range, §2.3), `thiserror`. motoreel and
+  motoreel-humano by git rev, which needs motoreel to depend on garust by
+  git rev first (R-0069 OQ-4; slice 69-0, in motoreel's repository).
+  `ab_glyph` is already in motoreel-typeset's tree; rotorf-sico's `rf-marca`
+  uses it the same way (letters as outlines). The rejected alternative,
+  motoreel-typeset, only rasterizes, which Flutter cannot repaint.
+- **Dev-dependency:** `fitai-core` by path (`../backend/crates/core`), for the
+  contract test (§2.3) and the scale test (§2.8). Never a normal dependency:
+  the crate computes no physics (R-0069 AC26).
+- **rotorf-sico** depends on `estudio` and on `fitai-core` by path, to record
+  reels without a server (§2.11).
+
+### 2.2 Modules (one concern per file)
+
+| File | Purpose |
+|---|---|
+| `respuesta.rs` | `Respuesta`: a served description and range, parsed from the library's JSON. |
+| `estado.rs` | `Estado` and its parts: the whole state of R-0069 AC1. |
+| `accion.rs` | `Accion`, `Efecto` and `aplicar`: the pure transition (AC2). |
+| `tempo.rs` | Playback timing: the rep's duration, the animation windows. |
+| `ajuste.rs` | The served figure body to `motoreel-humano`'s `Ajuste` (AC10, AC12). |
+| `pose.rs` | A served frame to a `PoseSagital` (AC11). |
+| `grupos.rs` | Which muscle group takes which joint's moment, and why the others have none (AC13–AC15). |
+| `escala.rs` | The fixed scales and the five colour steps (AC16). |
+| `limites.rs` | The largest load the screen allows, per exercise (AC16). |
+| `vs.rs` | The VS muscle groups and their exercises (AC24, AC25). |
+| `camara.rs` | The orbit camera and the pelvis order (AC8, AC9). |
+| `escena.rs` | One figure's motoreel scene for a state and an instant. |
+| `tablero.rs`, `tarjeta.rs`, `controles.rs`, `hoja.rs` | The 2D pieces: board, card, controls, «Cómo se calcula». |
+| `letras.rs` | Text as glyph outlines from the embedded fonts. |
+| `reparto.rs` | The layout of `fbf/docs/estudio/README.md`, in canvas px (AC21). |
+| `cuadro.rs` | `cuadro`: composes a frame (AC3, AC22). |
+| `toque.rs` | Hit-testing (AC4). |
+| `tokens.rs` | The copied brand tokens and their origin commit (R-0069 OQ-2). |
+| `textos.rs` | Every Spanish string on screen. |
+| `guion.rs` | The reel script, `grabar` and `eventos.json` (AC23). |
+| `primlist.rs` | The binary frame format Flutter paints (§2.13). |
+
+Pure logic throughout; the only I/O is `guion.rs`'s writer, which takes a
+`Write`.
+
+### 2.3 The served range: `Respuesta`
+
+The crate's input besides the state. It mirrors the JSON of
+`GET /exercise-models/:id` (`Description`) and
+`POST /exercise-models/:id/range` (`ExerciseRange`, SPEC-0066 §2.4, with
+§2.12's two fields), and keeps only what the Estudio uses: frames (progress,
+named points, moments with joint, resisting group, N·m and uncertainty),
+`end`, `settings`, `body`, `body_lengths`, `work_j` and `assumptions`.
+
+There is **one constructor**, `Respuesta::de_json(descripcion, rango)`. The
+app passes the endpoints' bodies. rotorf-sico calls `fitai-core`'s
+`ExerciseModel::describe` and `range` and serializes both with `serde_json`,
+the same `Serialize` the API uses, then calls the same constructor. R-0069
+AC26's "both constructors give equal values" then holds by construction
+(this changes AC26's wording, not its intent: owner's OK pending, §5). The
+contract test (69-b) serializes every library entry's description and range
+for the standard body and parses them, so a change in the library's JSON that
+the Estudio cannot read fails in this repository.
+
+An unknown joint, resisting group, assumption or end reason is a typed
+`ErrorRespuesta` naming it, never skipped: a new variant in the library
+must be given its text and colour rule here before it is shown.
+
+### 2.4 State, actions and effects
+
+```rust
+pub struct Estado {
+    pub figuras: Figuras,              // Una(Lugar) | Vs { grupo, a: Option<Lugar>, b: Option<Lugar> }
+    pub cuerpo: Cuerpo,                // Estandar | Mio
+    pub carga_kg: f64,                 // one figure; in VS each Lugar holds its own
+    pub cuadro_i: usize,               // index into the served frames (§2.5)
+    pub reproduciendo: Option<f64>,    // the instant playback started
+    pub capa: Capa,                    // Piel | Musculo | RayosX
+    pub capa_desde: f64,               // when the last layer change started (AC7)
+    pub azimut: f64,                   // radians, wrapped to [0, 2π)
+    pub giro_pendiente: f64,           // turns held while the skin starts to open (AC7)
+    pub tocado: Option<Grupo>,
+    pub modo: Modo,                    // App | Reel
+    pub tiempo_subida: Option<f64>,    // seconds, measured (R-0069 OQ-7)
+    pub aros: Vec<(Pt2, f64)>,         // reel mode's touch rings; pruned after 0.15 s
+}
+pub struct Lugar {
+    pub ejercicio: String,
+    pub carga_kg: f64,                   // this place's load, within limites.rs
+    pub vigente: Option<Arc<Respuesta>>, // the last answer drawn
+    pub pedido: Option<Ficha>,           // the request in flight, if any
+    pub rechazo: Option<Rechazo>,        // the last request's failure, shown as AC12 shows a refusal
+}
+```
+
+`aplicar(&Estado, Accion, ahora: f64) -> Result<(Estado, Vec<Efecto>),
+ErrorAccion>`. The instant comes in with the action, so the state stays pure
+and a reel script replays exactly. Elevation is fixed at 1° (R-0069 OQ-9)
+and is not state.
+
+**Effects** are how the crate asks for data without doing I/O. Changing the
+body (`Accion::Cuerpo`), the load (`Accion::Carga { lugar, kg }`, within
+`limites.rs`) or placing an exercise in VS (`Accion::Poner`) returns the new
+state and an `Efecto::PedirRango { lugar, ficha, ejercicio, cuerpo,
+carga_kg, cuadros: 61 }`. The `ficha` is a counter the crate increments and
+stores in `Lugar::pedido`. The host resolves the effect: the app calls the
+endpoints (filling `Cuerpo::Mio` with the profile's measurements),
+rotorf-sico calls `fitai-core`. It answers with `Accion::Datos { lugar,
+ficha, respuesta }` or `Accion::DatosFallidos { lugar, ficha, motivo }` (no
+network, or the server's `400` naming a field).
+
+- An answer whose `ficha` is not the place's `pedido` is stale and is
+  dropped, so a slow answer for 120 kg never replaces the one for 140 kg.
+- While a request is in flight the place keeps drawing `vigente`, marked
+  pending; its numbers are read from that answer's own `settings`, so what
+  is shown always matches the answer it came from (AC18).
+- A failure clears `pedido`, keeps `vigente`, and shows the reason as AC12
+  shows a refused length.
+
+In VS each place has its own load, because two exercises may load
+differently (a bar, a sled); the body is shared. Dart holds no Estudio
+logic: it only carries effects to the API client and answers back (R-0069
+AC27).
+
+`girar` while the skin starts to open accumulates into `giro_pendiente`;
+`cuadro` applies it once `t` passes that window (`tempo.rs`), so the camera
+holds (AC7).
+
+### 2.5 Frames: only served postures
+
+The figure is always at a served frame. `profundidad(k)` selects
+`round(k · (n − 1))`; playback steps through the frames over a fixed rep
+duration (2.4 s down and up, in `tempo.rs`). There is no interpolation, so
+every drawn posture carries its own numbers and none is invented (R-0069
+AC18). The host asks for 61 frames.
+
+In VS both ranges are requested with the same frame count and share the
+index. A range that stopped part-way (`End::Stopped`) holds its last frame
+and its card says why; a rejected one shows the reason in place of a figure.
+
+### 2.6 The fit and the pose
+
+**Lengths come from the server** (§2.12's `body_lengths`), never from a table in
+the crate:
+
+| `motoreel-humano` field | From `body_lengths` |
+|---|---|
+| `Medidas::muslo` | `thigh_m` |
+| `Medidas::espinilla` | `shank_m` |
+| `Medidas::tobillo` | `ankle_height_m` |
+| `TramosBrazo::brazo` | `upper_arm_m` |
+| `TramosBrazo::antebrazo` | `forearm_m + wrist_to_grip_m` |
+| `Base::alto_hombro` | `ankle_height_m + shank_m + thigh_m + trunk_m` |
+| `Base::hombro_agarre` | `brazo + antebrazo` |
+| `Medidas::tronco` | `sqrt(trunk_m² − dz²)`, `dz` the shoulder's rest offset ahead of the hip at the scale `Base` gives |
+
+The order breaks the cycle: `Base` first (with `trunk_m`), then `dz` at that
+scale, then `tronco`, so the drawn hip-to-shoulder distance is `trunk_m`
+(`human-figure.md` §4: `L = hypot(tronco, dz)`). `PoseSagital` places the
+hip, knee and ankle itself, so the floor condition of `Angulos` does not
+apply. An `ErrorMedidas` becomes a refusal on screen naming the field
+(AC12).
+
+**Pose.** Served points are sagittal `(forward, up)` in metres with y = 0 on
+the floor. The crate maps them to motoreel's world (forward → +z, up → +y,
+the plane x = 0) with a **horizontal** translation only, the same for every
+frame (the squat's x = 0 is the mid-foot). Then `PoseSagital`:
+
+- hip, knee and ankle: the served points;
+- trunk angle: from the served hip to the served shoulder;
+- head: aligned with the trunk; foot: flat;
+- arms (the squat): `Agarre` at the served `bar`.
+
+**Arm exercises** (the curl, the pushdown) need one working arm at the
+served elbow and wrist and the other hanging, and `enciende` must light only
+the working side. `Brazos::Agarre` and `Rectos` apply to both arms and
+`Sagital::lado()` is `None` (motoreel-humano `sagital.rs`), so this cannot
+be drawn today without rig code in this crate. They join in slice 69-k,
+after a motoreel requirement for a one-arm sagittal pose with its side
+(slice 69-0b; S-OQ-2). Until then the Estudio offers the squat, and the leg
+exercises as they enter the library.
+
+AC11's test compares the drawn joints with the translated served points:
+hip, knee, ankle and shoulder to 1e-9 m, the grip within 0.02 m; in 69-k,
+the elbow and the wrist within 1e-6 m.
+
+### 2.7 Colour and the two-joint rule
+
+Each served `JointMoment` has a resisting group, from its sign. `grupos.rs`
+maps a resisting group to at most one `motoreel-humano` `Grupo`, and lists
+the groups that stay uncoloured with their card text. v1's table:
+
+| Served resisting group | Coloured group | Uncoloured, with the card's reason |
+|---|---|---|
+| `HipExtensors` | `Gluteo` | `Isquiotibiales` (cross the hip and the knee) |
+| `KneeExtensors` | `Cuadriceps` | — |
+| `PlantarFlexors` | none in v1 (S-OQ-3: the gastrocnemius crosses the knee) | `Pantorrilla` |
+| `SpinalErectors` | none (no such group in the figure) | — |
+| elbow and shoulder groups | none in v1 (S-OQ-3) | `Biceps`, `Triceps`, `Deltoides`, `Dorsal` |
+| the others | none | — |
+
+The cuádriceps card omits the rectus femoris line until `fisico` confirms it
+against its source (R-0069 AC14, rotorf-sico brief §7).
+
+Every served moment has a board row with its number, coloured or not. The
+level is `|moment| / escala`, quantized to five flat steps from
+`monito-musculo` to `monito-naranja`; a moment above the scale takes the top
+step, shows its real number, and its bar is marked «fuera de escala»
+(AC16). The touched group keeps its colour, gets the 3 px outline, and the
+others dim 25 % toward the shadow (AC5), through `Capas::enciende`.
+
+### 2.8 Scales and the screen's load limit
+
+`limites.rs` holds the largest load the Estudio offers per exercise (the
+squat: 200 kg; the library itself accepts up to 1000 kg, which would flatten
+every colour into the first step). `escala.rs` holds one scale per exercise
+and one per VS group, in N·m. The scale test (dev-dependency on
+`fitai-core`) computes, for each exercise, the largest `|moment|` over every
+frame for the standard body and for each body length at the ends of its
+range, at the screen's largest load, and asserts the scale is at least that.
+So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
+200 kg: the test fixes the number, and a person writes it (S-OQ-4).
+
+### 2.9 Provenance and work
+
+- Every number is drawn with «calculado» or what was measured. The
+  «Cómo se calcula» sheet is assembled from the `Respuesta`: one sentence per
+  served `Assumption` (an exhaustive `match`, so a new variant does not
+  compile without its text), each body length with its source (medido,
+  tabla, estándar), the load, «las dos piernas juntas» for the leg joints
+  (the library's `segments` are both legs), and the drawing's own caveats
+  (2D model, both sides drawn alike, widths not fitted). The same text is
+  the reel's caption (`guion.rs` writes it beside `eventos.json`).
+- Work is the served `work_j` (§2.12), shown only when present:
+  «TRABAJO EN LA SUBIDA · solo la barra · calculado». Power is
+  `work_j / tiempo_subida`, a division of a served number by a measured one,
+  shown only when a time exists (none in the app in v1, R-0069 OQ-7).
+
+### 2.10 Camera, pelvis order, layers, letters
+
+- The orbit camera is motoreel's `Camera` around the figure's hip, at a
+  fixed distance and 1° of elevation. The squat's initial azimuth is 125°
+  (`reparto.rs`); each exercise added later states its own. `vista_inicial`
+  restores it.
+- `pelvis_encima` is true when the camera is behind the figure's frontal
+  plane (azimuth in (90°, 270°), 0° the front), false otherwise. Tested at
+  35° (three-quarter front: the shorts must not cover the hands), 55° and
+  125°, and by the blink strip.
+- Layers: `Piel` (skin whole), `Musculo` (skin peeled by `Peel` over 0.5 s,
+  muscles lit by moment), `RayosX` (motoreel's `Sweep` in `monito-cian` over
+  0.6 s, `Huesos::Rayos`). The touch ring lasts 0.15 s.
+- **Blink strip:** for each exercise, each layer, and the top, middle and
+  deepest served frames, frames every 5° over a full turn. Between
+  neighbours no part may jump in paint order without a camera reason
+  (motoreel's order fingerprints), and the touched group's outline centroid
+  and label anchor move continuously (AC6). A failing sector is reported to
+  the owner (R-0069 AC8).
+- **Letters:** `letras.rs` turns text into glyph outlines with `ab_glyph`
+  from fonts embedded in the crate: the families the design uses, Saira,
+  Saira Condensed and JetBrains Mono, all SIL Open Font License 1.1 (the
+  licence text ships with the app; checked against each family's OFL file in
+  slice 69-f). Flutter therefore paints paths only. App and reel share the
+  **same geometry**; pixels may differ by antialiasing (Skia or Impeller
+  against motoreel's `PpmSink`), so AC22's byte equality is tested on the
+  primitives, not on rasterized pixels.
+
+### 2.11 Modes and the reel
+
+- `reparto.rs` holds the README's table converted to px on the 1080 × 1920
+  canvas (1 pt = 2.769 px). App and reel share it above 1460 px.
+- Reel mode differs in `cuadro` only: no status bar, no back button, the
+  rings from `aros`, the compact card in place of the bars, nothing at or
+  below 1460 px.
+- `Guion = Vec<Paso>`, `Paso { t: f64, evento: Option<String>, accion:
+  Accion }`. `grabar(guion, resolver: &dyn Fn(&Efecto) -> Result<Respuesta,
+  Motivo>, fps, sink)` applies each action at its instant, resolves every
+  effect through `resolver` at once (rotorf-sico passes one that calls
+  `fitai-core`; a failure stops the recording with the effect and its
+  reason, since a reel must not show a refusal it did not script), and draws
+  every frame into a motoreel `FrameSink` (`PpmSink` for the MP4, `SvgSink`
+  for review). `eventos(guion)` writes fbf's shape: `{"duracion": s, "fps":
+  f, "eventos": {name: t}}`, from the steps that name an event.
+
+### 2.12 The backend (slice 69-a)
+
+Two fields added to `ExerciseRange`, served by every model; additive, so
+SPEC-0066's clients are unaffected (SPEC-0066 gets a changelog line):
+
+- `body_lengths`: every length of the body the range was computed on (the
+  library knows nothing of figures, hence the neutral name):
+  `height_m`, `thigh_m`, `shank_m`, `trunk_m`, `upper_arm_m`, `forearm_m`,
+  `ankle_height_m` and `wrist_to_grip_m`, each with its `Source` (measured,
+  table, standard). The library already holds all of them in `Body`; today
+  `body` reports only the measures each model uses. The Estudio draws from
+  `body_lengths`; the sheet (§2.9) states `body`, what the model used.
+- `work_j`: `Option<f64>`, for a model with a bar and a bar load above zero:
+  `m · g · h`, `h` the bar's rise between the deepest and the highest
+  **served** frames (so a range that stopped part-way gives the work of what
+  it reached), the library's `g`. `None` otherwise: no bar, or an empty one
+  («solo la barra» has nothing to count).
+
+Tests: both fields for the standard body and a measured body; `work_j` on the
+squat equals the hand computation at its frames, on a stopped range too;
+`None` on the arm models and at 0 kg;
+the existing error cases still answer as before (unknown id `404`, invalid
+body `400` naming the field, no session `401`).
+
+### 2.13 The Flutter host (slice 69-j)
+
+- `estudio-web`: a `cdylib` with `wasm-bindgen` exports: `nuevo(json) ->
+  Estudio`, `Estudio::accion(json, ahora) -> efectos_json`,
+  `Estudio::cuadro(t) -> Uint8Array`. Rejected alternative: raw
+  `extern "C"` exports with hand-managed memory, which needs its own
+  marshalling for every call (S-OQ-5).
+- `primlist.rs`: the frame as a little-endian binary list of `Prim2` (a
+  version byte, then one record per primitive: kind, style, points).
+- `mobile/lib/features/estudio/`: an `EstudioCanvas` widget with a
+  `CustomPainter` that decodes the list and paints it, scaled to fit with the
+  canvas's aspect, a `Listener` that converts each pointer event to canvas px
+  and forwards it unchanged, and an effect runner that calls the existing
+  API client and answers with `Datos` or `DatosFallidos`. No layout, no hit-testing, no number
+  formatting in Dart (R-0069 AC27).
+- The web build ships with the API release (`deploy-web.yml`), so the range
+  JSON and the module move together. The native slice must version the JSON
+  contract first, because installed apps outlive a deploy (ADR 0003).
+
+## 3. Code outline
+
+```rust
+/// Applies `accion` at `ahora` (seconds) to `estado`.
+///
+/// Returns the new state and the data it needs (`Efecto::PedirRango`).
+///
+/// # Errors
+/// [`ErrorAccion`] naming the value when it is outside its domain
+/// (R-0069 AC2); nothing is clamped.
+pub fn aplicar(
+    estado: &Estado,
+    accion: Accion,
+    ahora: f64,
+) -> Result<(Estado, Vec<Efecto>), ErrorAccion> {
+    let mut nuevo = estado.clone();
+    let mut efectos = Vec::new();
+    match accion {
+        Accion::Profundidad(k) => {
+            let k = Unidad::new(k).ok_or(ErrorAccion::Profundidad(k))?;
+            nuevo.cuadro_i = indice(k, estado.figuras.cuadros());
+            nuevo.reproduciendo = None;
+        }
+        Accion::Carga { lugar: l, kg } => {
+            let cuerpo = nuevo.cuerpo;
+            let lugar = nuevo.figuras.lugar_mut(l)?;
+            lugar.carga_kg = limites::carga(&lugar.ejercicio, kg)?;
+            efectos.push(lugar.pedir(cuerpo)); // a new ficha; `vigente` stays drawn
+        }
+        Accion::Girar(delta) => camara::girar(&mut nuevo, delta, ahora),
+        Accion::Tocar(p) => return toque::aplicar(estado, p, ahora),
+        // …
+    }
+    Ok((nuevo, efectos))
+}
+
+/// The frame for `estado` at `t`: the same primitives for the same inputs.
+#[must_use]
+pub fn cuadro(estado: &Estado, t: f64) -> Vec<Prim2> { /* escena + tablero + controles */ }
+```
+
+## 4. Non-goals
+
+- Native mobile builds (after their measurement), saving (R-0068), any
+  physics in the crate, frontal-plane exercises, a stopwatch, store badges.
+- Changing motoreel beyond slices 69-0 and 69-0b (requirements there).
+
+## 5. Open questions
+
+- **AC26's wording (owner).** One constructor through the library's JSON
+  instead of two constructors compared by a test (§2.3). Proposal: accept,
+  and record it in R-0069's decision log.
+  *Answered 2026-12-02 (owner): the proposal.*
+
+- **S-OQ-1. A third stack at the root.** `estudio/` is a Rust workspace that
+  is neither the backend nor the mobile app. Proposal: yes, with its own CI
+  job (fmt, clippy, test, a `wasm32-unknown-unknown` build) and a line in
+  `project-specifics.md`'s layout.
+  *Answered 2026-12-02 (owner): the proposal.*
+
+- **S-OQ-2. Arm exercises in 3D (owner).** (a) A motoreel requirement for a
+  one-arm sagittal pose with its side (slice 69-0b); the arm exercises wait
+  for it. (b) A pose of the crate's own (`human-figure.md` §4 allows one):
+  rig code here. Proposal: (a), since rotorf-sico's reels need the same
+  pose. This narrows R-0069 OQ-10's answer (the curl and the pushdown join
+  later, not in the first release).
+  *Answered 2026-12-02 (owner): the proposal.*
+
+- **S-OQ-3. The colour table beyond glúteo and cuádriceps (`fisico`).** The
+  pantorrilla against the ankle (the gastrocnemius crosses the knee), the
+  bíceps against the elbow (both heads cross the shoulder), the tríceps (its
+  long head crosses the shoulder), the deltoides and the dorsal against the
+  shoulder. Proposal: v1 colours only glúteo and cuádriceps; every other row
+  shows its number with its group uncoloured until `fisico` approves it.
+  *Answered 2026-12-02 (owner): the proposal.*
+
+- **S-OQ-4. The squat's load limit and scale (owner).** The reels' 0–500 N·m
+  is passed at about 120 kg. Proposal: the screen offers up to 200 kg and the
+  scale is whatever the test fixes for it, rounded up to 50 N·m.
+  *Answered 2026-12-02 (owner): the proposal.*
+
+- **S-OQ-5. `wasm-bindgen`** as the web bridge (§2.13), a new dependency.
+  *Answered 2026-12-02 (owner): the proposal.*
+
+## 6. Slices and acceptance criteria
+
+Each slice is one PR of 100–400 lines, tests first.
+
+- [ ] **69-0 (motoreel).** motoreel depends on garust by git rev. *Test:*
+  this repository's CI builds a crate that depends on `motoreel-humano` by
+  git.
+- [ ] **69-0b (motoreel).** A one-arm sagittal pose with its side
+  (S-OQ-2). Blocks 69-k only.
+- [ ] **69-a. Backend: `body_lengths` and `work_j`** (§2.12). *Tests:* there.
+- [ ] **69-b. `Respuesta` and the contract.** The `estudio/` workspace and
+  its CI job; `Respuesta::de_json`. *Tests:* every library entry's
+  description and range serialized from `fitai-core` parses; an unknown
+  joint, group, assumption or reason is an error (AC26).
+- [ ] **69-c. State, actions, effects.** `Estado`, `Accion`, `Efecto`,
+  `aplicar`, `tempo`. *Tests:* every transition and every refused value
+  (AC1, AC2); body, load and placement produce `PedirRango`; `Datos`
+  fills the place; a stale `ficha` is dropped; `DatosFallidos` shows its
+  reason and keeps the drawn answer; VS loads per place; every index
+  reached by `profundidad` and by playback is a served frame (AC18).
+- [ ] **69-d. The fitted, posed figure (squat).** `ajuste`, `pose`,
+  `escena`, `cuadro` in the three layers, SVG and PPM. *Tests:* drawn joints
+  on the served points for the standard body and the range ends (AC10,
+  AC11); a refused length (AC12); equal bytes for equal states (AC3).
+- [ ] **69-e. Colour and scale (pure).** `grupos`, `escala`, `limites`.
+  *Tests:* the table, isquiotibiales and v1's uncoloured groups without
+  colour (AC13, AC14); the scale test and «fuera de escala» (AC16).
+- [ ] **69-f1. Letters, tokens, layout.** `letras`, `tokens`, `reparto`.
+  *Tests:* equal outlines for equal strings; sizes ≥ 16 pt and 14.5 pt,
+  buttons 44 pt, U+202F between number and unit, only solid tokens (AC21);
+  the fonts' licences present.
+- [ ] **69-f2. Board, card, sheet.** `tablero`, `tarjeta`, `hoja`, `textos`.
+  *Tests:* the header and the
+  «no es activación» pill that stays in `Musculo` (AC13); leg rows say both
+  legs (AC15); every assumption has its sentence (AC17); work only when
+  served (AC19); no clinical word in any string (AC20).
+- [ ] **69-g1. Camera and layers.** *Tests:* the blink strip (AC6, AC8);
+  the pelvis order at 35°, 55°, 125° (AC9); the animation instants and the
+  held camera (AC7).
+- [ ] **69-g2. Touch.** *Tests:* hit-tests inside and outside each group,
+  on rows and controls; the label at the centroid with its 2 px guide,
+  ≥ 34 pt from the edge (AC4, AC5).
+- [ ] **69-h. Reel mode and script (one figure).** *Tests:* reel and app
+  primitives equal above 1460 px and no app piece below (AC22); a script
+  recorded twice gives equal bytes, its `eventos.json` and its caption equal
+  to the sheet's text (AC17, AC23); a CI smoke render of a short script
+  (AC28, single figure).
+- [ ] **69-i. VS.** After a second leg exercise is served (SPEC-0066's
+  66-d/66-e). `vs.rs` lists each group's exercise ids and offers those the
+  library serves. *Tests:* B empty at open, a tap fills the free slot or
+  swaps, the 250 ms drag, the shared index, scale and camera, the dimmed
+  bar and «≈» below 5 % (AC24, R-0069 OQ-8); a group with fewer than two
+  served exercises says so (AC25); the CI smoke render becomes a VS script
+  (AC28).
+- [ ] **69-j. Flutter web host.** `estudio-web`, `primlist`, `EstudioCanvas`.
+  *Tests:* every `Prim2` kind round-trips through `primlist`; a widget test
+  paints a fixture frame, forwards a pointer event unchanged, and runs a
+  `PedirRango` effect against a fake client that answers and one that fails
+  (AC27); the `qa` agent's e2e
+  (AC29); the wasm module's size recorded, assets and fonts included.
+- [ ] **69-k. Arm exercises in 3D.** After 69-0b. The curl and the pushdown
+  with their initial views. *Tests:* elbow and wrist on the served points
+  within 1e-6 m (AC11); «EL BRAZO QUE TRABAJA» (AC15); only the working
+  side lit.
+- [ ] **rotorf-sico (its repository).** The first VS reel recorded through
+  the crate, and a test there that fails when `tokens.rs` drifts from
+  `brand/palette.toml` (R-0069 OQ-2).
+
+**When R-0069 can pass QA.** Not before 69-i (which waits for a second leg
+exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
+69-0b). Until then the roadmap shows the slices done, not the requirement.
+
+## 7. Decision log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-02 | One constructor for the served data, from the library's JSON; rotorf-sico serializes `fitai-core`'s output with the API's `Serialize`. | R-0069 AC26 asks that the app's and rotorf-sico's inputs give equal values: one parser makes it true by construction, and the contract test guards the JSON. The owner accepted the wording on 2026-12-02. |
+| 2026-12-02 | No interpolation between served frames. | R-0069 AC18: a drawn posture the engine did not compute must not carry numbers; with no in-between frames, every drawn posture has its own. |
+| 2026-12-02 | The figure's lengths and the work come from the server (`body_lengths`, `work_j`); the crate holds no anthropometric table and no `g`. | Architect review: deriving them in the crate is physics on the device, against R-0069 AC26 and OQ-1. |
+| 2026-12-02 | The crate asks for data through effects returned by `aplicar`. | Architect review: changing body, load or exercise needs a new range, and Dart may hold no Estudio logic (AC27). |
+| 2026-12-02 | Accepted, with every proposal of §5: AC26's wording, `estudio/` as its own workspace at the root, the arm exercises after a motoreel one-arm pose, colour on glúteo and cuádriceps only until `fisico` reviews the rest, the squat's 200 kg screen limit with the scale the test fixes, `wasm-bindgen` for the web. | Owner, 2026-12-02: «si, acepto las propuestas». |
+
+## Changelog
+
+- 2026-12-02 — created (Draft).
+- 2026-12-02 — revision 2: the architect's review applied (served `figure`
+  and `work_j`; effects; horizontal translation only; the `dz` order; the
+  screen's load limit; arm exercises after a motoreel pose; letters as
+  outlines with their licences; slices split; every AC mapped to a test).
+- 2026-12-02 — revision 3: the re-review applied (a ticket per request,
+  stale answers dropped, a failure path, the drawn answer kept while
+  waiting, the load per place in VS, `body_lengths` named neutrally beside
+  `body`, `work_j` at 0 kg and on a stopped range, 69-f and 69-g split, when
+  QA can run).
+- 2026-12-02 — accepted by the owner with §5's proposals.

@@ -65,7 +65,9 @@ varies widely — and it lets the ML model improve without shipping app
 updates. **One exception (ADR 0002, 2026-11-10):** pose estimation from
 video runs on the phone, so the video never leaves it; only the keypoint
 series travels, and everything after it is server-side. No other on-device
-inference.
+inference. **Drawing (ADR 0003, 2026-12-02):** the Estudio's `estudio` crate
+draws the 3D figure on the device; it computes no posture or moment a number
+depends on, and shows only what the server's library served.
 
 **Bodybuilder archetypes as priors.** New users are matched to a curated
 "archetype library" — Mentzer (low-volume HIT), Arnold (high-volume split),
