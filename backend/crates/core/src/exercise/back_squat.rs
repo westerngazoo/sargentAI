@@ -95,7 +95,7 @@ impl ExerciseModel for BackSquat {
             ),
             Err(ModelError::Kernel(e)) => return Err(e.into()),
         };
-        let work = work_j(bar_kg, &frames);
+        let work = work_j(bar, &frames);
         Ok(ExerciseRange {
             end,
             frames,
@@ -109,13 +109,11 @@ impl ExerciseModel for BackSquat {
     }
 }
 
-/// The work on the bar during the rise, J (SPEC-0069 §2.12): `bar_kg · g ·
-/// h`, `h` the served `bar` points' rise. `None` for an empty bar or no
-/// frames (a rejected range).
-fn work_j(bar_kg: f64, frames: &[Frame]) -> Option<f64> {
-    if bar_kg <= 0.0 {
-        return None;
-    }
+/// The work on the bar during the rise, J (SPEC-0069 §2.12): `bar · g · h`,
+/// `h` the served `bar` points' rise. `None` for an empty bar (`bar` is
+/// `None`, as the model takes it) or no frames (a rejected range).
+fn work_j(bar: Option<LoadKg>, frames: &[Frame]) -> Option<f64> {
+    let kg = bar?.get();
     let heights = frames
         .iter()
         .flat_map(|f| f.points.iter())
@@ -124,7 +122,7 @@ fn work_j(bar_kg: f64, frames: &[Frame]) -> Option<f64> {
     let (low, high) = heights.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), y| {
         (l.min(y), h.max(y))
     });
-    (high >= low).then_some(bar_kg * G * (high - low))
+    (high >= low).then_some(kg * G * (high - low))
 }
 
 /// The squat's end in the library's terms. Pure, so every case is testable,

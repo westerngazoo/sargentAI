@@ -171,10 +171,16 @@ pub(super) fn body_lengths(body: &Body, measures: &BodyMeasures) -> Vec<UsedMeas
     });
     all.push(UsedMeasure {
         key: "wrist_to_grip",
-        value: WINTER.hand.com_from_proximal * body.hand(),
+        value: wrist_to_grip(body),
         source: Source::Table,
     });
     all
+}
+
+/// Wrist → the nominal grip, metres: the hand's centre of mass (Winter), where
+/// the arm models hold the load. The one place that says so.
+pub(super) fn wrist_to_grip(body: &Body) -> f64 {
+    WINTER.hand.com_from_proximal * body.hand()
 }
 
 /// The scaled body's length for a length key; the inverse of
