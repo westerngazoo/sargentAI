@@ -643,3 +643,24 @@ fn two_hands_share_the_stack() {
     let default = range("triceps_pushdown", &[], 2);
     assert_eq!(default.settings.choice("hands"), Some("two"));
 }
+
+// ---------------------------------------------------------------------------
+// R-0069 slice 69-a (SPEC-0069 §2.12) — no bar, no work
+// ---------------------------------------------------------------------------
+
+/// The arm models have no bar, so they serve no work, whatever their load:
+/// the defaults, and each at its heaviest.
+#[test]
+fn the_arm_models_serve_no_work() {
+    let cases = [
+        ("dumbbell_curl", vec![]),
+        ("dumbbell_curl", vec![number("dumbbell_kg", 100.0)]),
+        ("triceps_pushdown", vec![]),
+        ("triceps_pushdown", vec![number("stack_kg", 100.0)]),
+    ];
+    for (id, values) in cases {
+        let r = range(id, &values, 5);
+        assert_eq!(r.end, End::Complete, "{id} {values:?}: premise");
+        assert_eq!(r.work_j, None, "{id} {values:?}");
+    }
+}
