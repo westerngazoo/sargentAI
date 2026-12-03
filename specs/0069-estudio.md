@@ -36,7 +36,8 @@ and `mobile/`, with its own `Cargo.lock` and a copy of the backend's
   whole workspace, so motoreel would enter every API image build. The
   Estudio never runs on the server (ADR 0003).
 - **Dependencies of `estudio`:** `motoreel` (default features off),
-  `motoreel-humano`, `ab_glyph` (glyph outlines, §2.10), `serde` +
+  `motoreel-humano`, `garust` at the rev fitAI and motoreel pin (the camera's
+  pose is a garust motor, which motoreel does not re-export; 69-d), `ab_glyph` (glyph outlines, §2.10), `serde` +
   `serde_json` (parsing the served range, §2.3), `thiserror`. motoreel and
   motoreel-humano by git rev, which needs motoreel to depend on garust by
   git rev first (R-0069 OQ-4; slice 69-0, in motoreel's repository).
@@ -213,7 +214,9 @@ frame (the squat's x = 0 is the mid-foot). Then `PoseSagital`:
 - hip, knee and ankle: the served points;
 - trunk angle: from the served hip to the served shoulder;
 - head: aligned with the trunk; foot: flat;
-- arms (the squat): `Agarre` at the served `bar`.
+- arms (the squat): `Agarre` at the served `bar`; with no bar served (a
+  bodyweight squat: the library serves no `bar` point without a load), the
+  arms straight forward (`Rectos`). *Accepted by the owner, 2026-12-03.*
 
 **Arm exercises** (the curl, the pushdown) need one working arm at the
 served elbow and wrist and the other hanging, and `enciende` must light only
@@ -227,6 +230,11 @@ exercises as they enter the library.
 AC11's test compares the drawn joints with the translated served points:
 hip, knee, ankle and shoulder to 1e-9 m, the grip within 0.02 m; in 69-k,
 the elbow and the wrist within 1e-6 m.
+
+**"The ends of R-0067's ranges" (AC11), as tested in 69-d:** the library
+accepts lengths of 0.1–1.5 m, mostly outside the figure's 0.5×–2×, so those
+literal ends are AC12's typed refusals. AC11 is tested on the standard body,
+thigh, shank and trunk each ±20 %, and heights 1.40 m and 2.10 m. *Accepted by the owner, 2026-12-03.*
 
 ### 2.7 Colour and the two-joint rule
 
@@ -460,7 +468,7 @@ pub fn cuadro(estado: &Estado, t: f64) -> Vec<Prim2> { /* escena + tablero + con
 
 Each slice is one PR of 100–400 lines, tests first.
 
-- [ ] **69-0 (motoreel).** motoreel depends on garust by git rev. *Test:*
+- [x] **69-0 (motoreel).** motoreel depends on garust by git rev. *Test:*
   this repository's CI builds a crate that depends on `motoreel-humano` by
   git.
 - [ ] **69-0b (motoreel).** A one-arm sagittal pose with its side
@@ -478,8 +486,16 @@ Each slice is one PR of 100–400 lines, tests first.
   answer; every index reached by `profundidad` and by playback is a served
   frame, a stopped and a rejected range included (AC18); the camera held
   while the skin opens (the whole 0.5 s until 69-g1 sets `Peel`'s stagger).
-- [ ] **69-d. The fitted, posed figure (squat).** `ajuste`, `pose`,
-  `escena`, `cuadro` in the three layers, SVG and PPM. *Tests:* drawn joints
+- [x] **69-d. The fitted, posed figure (squat).** `ajuste`, `pose`,
+  `escena`, `cuadro` in the three layers' end states, SVG and PPM; the
+  figure's tokens (`tokens.rs`, the rest in 69-f1) and its region
+  (`reparto.rs`: x 92–988 px, y 250–940 px of the README's table, the rest
+  in 69-f1); the orbit camera and `pelvis_encima` (`camara.rs`). motoreel
+  and motoreel-humano at motoreel `0dfc89c`; the orbit is centred on the
+  hip of the first served frame (standing), so the descent shows; the bar
+  is drawn without plates (plates by load need their own rule); the
+  layers' animations are 69-g1's and the colour 69-e's; AC12 is tested on
+  the typed refusal, its text on screen joins with `letras` (69-f). *Tests:* drawn joints
   on the served points for the standard body and the range ends (AC10,
   AC11); a refused length (AC12); equal bytes for equal states (AC3).
 - [ ] **69-e. Colour and scale (pure).** `grupos`, `escala`.
@@ -566,3 +582,19 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   camera holds for the whole skin opening until 69-g1.
 - 2026-12-03 — §2.4 at the 69-c review: the prose names the one-figure
   actions, and the held camera covers `vista_inicial` and folds on `aplicar`.
+- 2026-12-03 — the 69-d outline (owner, 2026-12-03, its six decisions):
+  motoreel at `0dfc89c`; the orbit centred on the first frame's hip; the bar
+  without plates; the layers' end states; the figure's region from the
+  README; AC12 on the typed refusal.
+- 2026-12-03 — at the 69-d build: `garust` joins §2.1's dependencies (one
+  copy, `cargo tree -d` empty); a bodyweight squat's arms reach forward
+  (§2.6), the owner's call pending.
+- 2026-12-03 — the 69-d review: every served length must be finite and
+  positive by its own key, and the trunk longer than `dz` (a square root
+  would hide a sign); AC11's bodies are written out in §2.6, pending the
+  owner. garust's rejected alternative: motoreel re-exporting `Motor3` and
+  `Pga3`, or an orbit constructor of its own (a motoreel change for one
+  call).
+- 2026-12-03 — the owner accepted 69-d's three open calls («acepto las
+  tres»): garust as a direct dependency, a bodyweight squat's arms forward,
+  and AC11's tested bodies.

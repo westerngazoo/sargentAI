@@ -2,13 +2,20 @@
 //! the exercise library's served range. Pure: no I/O, no physics (R-0069 AC26).
 
 mod accion;
+pub mod ajuste;
 pub mod camara;
+mod cuadro;
+mod escena;
 mod estado;
 pub mod limites;
+pub mod pose;
+pub mod reparto;
 mod respuesta;
 pub mod tempo;
+mod tokens;
 
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
+pub use cuadro::cuadro;
 pub use estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 
 pub use respuesta::{

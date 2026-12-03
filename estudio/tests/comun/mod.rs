@@ -24,6 +24,16 @@ pub(crate) fn calcular(
     medidas: &[(&str, f64)],
     valores: &[(&str, Value)],
 ) -> (Description, ExerciseRange) {
+    calcular_a(model, ALTURA_M, medidas, valores)
+}
+
+/// [`calcular`] for a body `altura` m tall.
+pub(crate) fn calcular_a(
+    model: &dyn ExerciseModel,
+    altura: f64,
+    medidas: &[(&str, f64)],
+    valores: &[(&str, Value)],
+) -> (Description, ExerciseRange) {
     let descripcion = model.describe();
     let valores: Vec<(String, Value)> = valores
         .iter()
@@ -31,12 +41,21 @@ pub(crate) fn calcular(
         .collect();
     let medidas: Vec<(String, f64)> = medidas.iter().map(|&(k, v)| (k.to_owned(), v)).collect();
     let valido = validate(&descripcion, &valores, &medidas).expect("the request is valid");
-    let cuerpo = scale(Metres(ALTURA_M), MASA_KG, &valido.body.lengths());
+    let cuerpo = scale(Metres(altura), MASA_KG, &valido.body.lengths());
     let cuadros = FrameCount::new(CUADROS).expect("61 is a valid frame count");
     let rango = model
         .range(&cuerpo, &valido.body, &valido.settings, cuadros)
         .expect("the kernel's cross-check holds");
     (descripcion, rango)
+}
+
+/// The back squat with `bar_kg` on the bar for a body `altura` m tall, its
+/// lengths from the table.
+// Only the figure's test files use it; each test file compiles this module.
+#[allow(dead_code)]
+pub(crate) fn sentadilla_a(altura: f64, bar_kg: f64) -> (Description, ExerciseRange) {
+    let model = find("back_squat").expect("the back squat is in the library");
+    calcular_a(model, altura, &[], &[("bar_kg", Value::Number(bar_kg))])
 }
 
 /// The back squat with `bar_kg` on the bar and the lifter's `medidas`.
