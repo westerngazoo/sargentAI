@@ -13,6 +13,11 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+# The figure and its render (SPEC-0069 §2.1, §2.6): by git rev, motoreel's
+# main after R-0024, so garust resolves once (fitAI pins the same rev).
+# Default features off: the crate draws text as outlines itself (§2.10).
+motoreel = { git = "https://github.com/westerngazoo/motoreel", rev = "0dfc89c18eaf6871afc4c2c500e8f12b0cc442b5", default-features = false }
+motoreel-humano = { git = "https://github.com/westerngazoo/motoreel", rev = "0dfc89c18eaf6871afc4c2c500e8f12b0cc442b5" }
 
 # The contract test (SPEC-0069 §2.3) serializes the library's own output.
 # Never a normal dependency: the crate computes no physics (R-0069 AC26).

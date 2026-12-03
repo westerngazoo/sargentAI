@@ -62,6 +62,8 @@ name = "estudio"
 version = "0.1.0"
 dependencies = [
  "fitai-core",
+ "motoreel",
+ "motoreel-humano",
  "serde",
  "serde_json",
  "thiserror",
@@ -108,6 +110,16 @@ dependencies = [
  "futures-task",
  "pin-project-lite",
  "slab",
+]
+
+[[package]]
+name = "garust"
+version = "0.1.0"
+source = "git+https://github.com/westerngazoo/garust?rev=5aae4a92b207bc2ceee1ae5bcdb8941076f6f224#5aae4a92b207bc2ceee1ae5bcdb8941076f6f224"
+dependencies = [
+ "garust-core",
+ "garust-geo",
+ "garust-physics",
 ]
 
 [[package]]
@@ -201,6 +213,23 @@ name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+
+[[package]]
+name = "motoreel"
+version = "0.0.0"
+source = "git+https://github.com/westerngazoo/motoreel?rev=0dfc89c18eaf6871afc4c2c500e8f12b0cc442b5#0dfc89c18eaf6871afc4c2c500e8f12b0cc442b5"
+dependencies = [
+ "garust",
+]
+
+[[package]]
+name = "motoreel-humano"
+version = "0.0.0"
+source = "git+https://github.com/westerngazoo/motoreel?rev=0dfc89c18eaf6871afc4c2c500e8f12b0cc442b5#0dfc89c18eaf6871afc4c2c500e8f12b0cc442b5"
+dependencies = [
+ "garust",
+ "motoreel",
+]
 
 [[package]]
 name = "num-traits"
