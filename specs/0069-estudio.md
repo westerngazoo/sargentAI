@@ -318,6 +318,10 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
   (motoreel's order fingerprints), and the touched group's outline centroid
   and label anchor move continuously (AC6). A failing sector is reported to
   the owner (R-0069 AC8).
+- **Letters (no kerning):** the three faces keep their kerning in GPOS,
+  which `ab_glyph` does not read (it reads `kern` only), so text is set
+  without kerning and its widths depart slightly from the HTML mock-up; a
+  future kerning would read GPOS pair adjustments (69-f1 review).
 - **Letters:** `letras.rs` turns text into glyph outlines with `ab_glyph`
   from fonts embedded in the crate: the families the design uses, Saira,
   Saira Condensed and JetBrains Mono, all SIL Open Font License 1.1 (the
@@ -474,6 +478,12 @@ pub fn cuadro(estado: &Estado, t: f64) -> Vec<Prim2> { /* escena + tablero + con
 
 - **S-OQ-5. `wasm-bindgen`** as the web bridge (§2.13), a new dependency.
   *Answered 2026-12-02 (owner): the proposal.*
+
+- **S-OQ-6. The app's frame height (owner; blocks 69-f2 and 69-h).** The
+  README's mock-up is a 390 × 844 pt phone; mapped by `(pt − 44) · 2.769`,
+  its app-only band (600–810 pt) falls at 1540–2121 px, past the 1920 px
+  reel canvas of AC21. Does the app draw on a taller canvas (≈2215 px for
+  844 pt) than the reel, or fit its app-only band within 1920 px?
 
 ## 6. Slices and acceptance criteria
 
