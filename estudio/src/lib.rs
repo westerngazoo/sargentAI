@@ -9,12 +9,13 @@ pub mod escala;
 mod escena;
 mod estado;
 pub mod grupos;
+pub mod letras;
 pub mod limites;
 pub mod pose;
 pub mod reparto;
 mod respuesta;
 pub mod tempo;
-mod tokens;
+pub mod tokens;
 
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
 pub use cuadro::{capas_del_cuadro, cuadro};
