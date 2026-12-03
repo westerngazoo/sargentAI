@@ -352,6 +352,10 @@ fn no_served_frame_lights_anything_but_the_gluteo_and_the_cuadriceps_in_steps() 
                 },
                 "{kg} kg, frame {i}"
             );
+            let lit: Vec<Grupo> = c.enciende.iter().flatten().map(|(g, _)| *g).collect();
+            for (n, g) in lit.iter().enumerate() {
+                assert!(!lit[..n].contains(g), "{kg} kg, frame {i}: {g:?} lit twice");
+            }
             for (g, k) in c.enciende.iter().flatten() {
                 assert!(
                     matches!(g, Grupo::Gluteo | Grupo::Cuadriceps),

@@ -254,7 +254,8 @@ the groups that stay uncoloured with their card text. v1's table:
 The cuádriceps card omits the rectus femoris line until `fisico` confirms it
 against its source (R-0069 AC14, rotorf-sico brief §7).
 
-A colour goes by joint, not by the moment's sign: when the opposite group
+A colour goes by joint, not by the moment's sign (`grupos::capas` keys on
+the joint through its extensors; the table above is the cards'): when the opposite group
 holds a joint whose extensor is coloured (the knee's flexors at the top of
 the squat), that extensor is lit at step 0, not drawn without data: the
 joint is computed, and its extensors are asked nothing (owner, 2026-12-03).

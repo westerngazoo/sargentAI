@@ -75,6 +75,9 @@ fn extensores(joint: Articulacion) -> GrupoResistente {
 /// holds the joint (it is computed: its extensors are asked nothing); every
 /// other group without data. The served moments are both legs together
 /// (fbf's rule).
+///
+/// Precondition: one moment per joint, as SPEC-0066 serves them; two for one
+/// joint would light its group twice (`Capas::con` keeps no set).
 #[must_use]
 pub fn capas(momentos: &[Momento], escala: f64) -> Capas {
     let base = Capas {
