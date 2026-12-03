@@ -1,0 +1,37 @@
+# SPEC-0069 §2.1 — the Estudio: its own workspace beside `backend/` and
+# `mobile/`, so motoreel never enters the API's image build (ADR 0003).
+[workspace]
+
+[package]
+name = "estudio"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# The contract test (SPEC-0069 §2.3) serializes the library's own output.
+# Never a normal dependency: the crate computes no physics (R-0069 AC26).
+#
+# It brings fitai-core's own dependencies (garust by rev, serde) into this
+# lockfile: a change to them in `backend/` fails this job's `--locked` until
+# `cargo update` runs here. Intended: the contract compiles against the real
+# core.
+[dev-dependencies]
+fitai-core = { path = "../backend/crates/core" }
+
+# A copy of `backend/Cargo.toml`'s `[workspace.lints]`: a separate workspace
+# cannot inherit them. Change both together.
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

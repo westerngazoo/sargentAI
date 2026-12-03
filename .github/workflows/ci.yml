@@ -73,6 +73,26 @@ jobs:
       - run: cargo test --workspace --all-features --locked
       - run: cargo build --workspace --all-targets --locked
 
+  estudio:
+    # SPEC-0069 §2.1 / S-OQ-1 — the Estudio crate, its own workspace. No
+    # ONNX and no Postgres: it parses the library's JSON and draws.
+    name: estudio (fmt, clippy, test, wasm)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: estudio
+    steps:
+      - uses: actions/checkout@v4
+      - name: install toolchain
+        run: rustup show  # reads rust-toolchain.toml, wasm32 target included
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: estudio
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --target wasm32-unknown-unknown --locked
+
   mobile:
     name: mobile (analyze, test)
     runs-on: ubuntu-latest

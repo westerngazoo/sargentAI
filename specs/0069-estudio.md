@@ -84,7 +84,8 @@ The crate's input besides the state. It mirrors the JSON of
 `GET /exercise-models/:id` (`Description`) and
 `POST /exercise-models/:id/range` (`ExerciseRange`, SPEC-0066 §2.4, with
 §2.12's two fields), and keeps only what the Estudio uses: frames (progress,
-named points, moments with joint, resisting group, N·m and uncertainty),
+named points, moments with joint, resisting group, N·m and uncertainty, and
+the frame's assumptions, so none passes unchecked),
 `end`, `settings`, `body`, `body_lengths`, `work_j` and `assumptions`.
 
 There is **one constructor**, `Respuesta::de_json(descripcion, rango)`. The
@@ -456,8 +457,8 @@ Each slice is one PR of 100–400 lines, tests first.
   git.
 - [ ] **69-0b (motoreel).** A one-arm sagittal pose with its side
   (S-OQ-2). Blocks 69-k only.
-- [ ] **69-a. Backend: `body_lengths` and `work_j`** (§2.12). *Tests:* there.
-- [ ] **69-b. `Respuesta` and the contract.** The `estudio/` workspace and
+- [x] **69-a. Backend: `body_lengths` and `work_j`** (§2.12). *Tests:* there.
+- [x] **69-b. `Respuesta` and the contract.** The `estudio/` workspace and
   its CI job; `Respuesta::de_json`. *Tests:* every library entry's
   description and range serialized from `fitai-core` parses; an unknown
   joint, group, assumption or reason is an error (AC26).
@@ -544,3 +545,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-02 — accepted by the owner with §5's proposals.
 - 2026-12-02 — §2.12 at the 69-a code outline: `body_lengths` uses the
   library's `UsedMeasure` keys and serves no height (owner, 2026-12-02).
+- 2026-12-03 — §2.3: each frame's assumptions are read too (owner's OK on
+  the 69-b outline), so an unknown one is an error rather than skipped.

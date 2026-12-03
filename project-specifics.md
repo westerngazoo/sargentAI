@@ -51,6 +51,7 @@ decision recorded against `R-0001`.
 ### Cross-cutting
 
 - **Repository layout:** **monorepo** — `/backend` (Rust workspace) + `/mobile` (Flutter app), plus this top-level methodology set. Decision recorded against R-0001.
+  `/estudio` (Rust workspace, the Estudio drawing crate, ADR 0003) is a third, with its own CI job: `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build --target wasm32-unknown-unknown` (SPEC-0069 §2.1, S-OQ-1).
 - **Container:** Docker (single Rust API image for MVP)
 - **CI/CD:** GitHub Actions → Docker registry → cloud (AWS or Azure — chosen in M8)
 - **Object storage:** S3-compatible
