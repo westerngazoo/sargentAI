@@ -457,8 +457,8 @@ Each slice is one PR of 100–400 lines, tests first.
   git.
 - [ ] **69-0b (motoreel).** A one-arm sagittal pose with its side
   (S-OQ-2). Blocks 69-k only.
-- [ ] **69-a. Backend: `body_lengths` and `work_j`** (§2.12). *Tests:* there.
-- [ ] **69-b. `Respuesta` and the contract.** The `estudio/` workspace and
+- [x] **69-a. Backend: `body_lengths` and `work_j`** (§2.12). *Tests:* there.
+- [x] **69-b. `Respuesta` and the contract.** The `estudio/` workspace and
   its CI job; `Respuesta::de_json`. *Tests:* every library entry's
   description and range serialized from `fitai-core` parses; an unknown
   joint, group, assumption or reason is an error (AC26).
