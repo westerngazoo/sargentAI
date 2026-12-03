@@ -516,6 +516,11 @@ Each slice is one PR of 100–400 lines, tests first.
   *Tests:* the table, isquiotibiales and v1's uncoloured groups without
   colour (AC13, AC14); the scale test and «fuera de escala» (AC16).
 - [ ] **69-f1. Letters, tokens, layout.** `letras`, `tokens`, `reparto`.
+  The three fonts copied from rotorf-sico's `brand/fonts/` (untracked there;
+  SHA-256 in `estudio/assets/fonts/README.md`), their OFL texts from upstream
+  (google/fonts, JetBrains); the README's pt map to canvas px as
+  `px = (pt − 44) · 2.769` (from the 44 pt status bar), which puts the scene's
+  134–392 pt at 249–964 px around 69-d's figure region (owner, 2026-12-03).
   *Tests:* equal outlines for equal strings; sizes ≥ 16 pt and 14.5 pt,
   buttons 44 pt, U+202F between number and unit, only solid tokens (AC21);
   the fonts' licences present.
@@ -619,3 +624,6 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-03 — the 69-e review (owner): a flexor-held joint lights its
   coloured extensor at step 0, not without data; the pantorrilla's reason is
   «pending `fisico`» (S-OQ-3), not «crosses two joints».
+- 2026-12-03 — the 69-f1 outline (owner, 2026-12-03): the fonts copied from
+  rotorf-sico, their OFL licences downloaded from upstream, and the pt map
+  offset by the 44 pt status bar.
