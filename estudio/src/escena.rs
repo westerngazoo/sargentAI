@@ -50,7 +50,7 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
     let mut scene = Scene::new(1.0);
     scene.view = reparto::VISTA;
     scene.camera = camara::camara(centro, azimut);
-    for o in objetos(&figura, estado.capa, barra(rango, indice)?)? {
+    for o in objetos(&figura, estado.capa, barra(rango, indice))? {
         scene.add(o);
     }
     let prims = match estado.capa {
@@ -86,40 +86,31 @@ fn objetos(s: &Sagital, capa: Capa, con: Vec<Object>) -> Result<Vec<Object>, Err
     // The x-ray side has no ink hulls (glass over a hull doubles the edges).
     let mut v = match capa {
         Capa::RayosX => Vec::new(),
-        Capa::Piel | Capa::Musculo => contornos(&ropa, s, capas.piel).map_err(no_mueve)?,
+        Capa::Piel | Capa::Musculo => {
+            contornos(&ropa, s, capas.piel).map_err(ErrorFigura::Malla)?
+        }
     };
     if !v.is_empty() {
         v.push(Object::edges(Vec::new()));
     }
-    v.extend(figura_en(&ropa, &carne, s, capas, con).map_err(no_mueve)?);
+    v.extend(figura_en(&ropa, &carne, s, capas, con).map_err(ErrorFigura::Malla)?);
     Ok(v)
-}
-
-/// A part the pose cannot move: the pose is refused.
-fn no_mueve(e: motoreel::MeshError) -> ErrorFigura {
-    ErrorFigura::Pose {
-        detalle: e.to_string(),
-    }
 }
 
 /// The bar's shaft across the body through the served `bar` point of frame
 /// `i`, when one is served (no plates: they need their own rule).
-fn barra(r: &Rango, i: usize) -> Result<Vec<Object>, ErrorFigura> {
-    let Some(p) = r
-        .frames
+fn barra(r: &Rango, i: usize) -> Vec<Object> {
+    r.frames
         .get(i)
         .and_then(|f| f.points.iter().find(|p| p.name == "bar"))
-    else {
-        return Ok(Vec::new());
-    };
-    Ok(vec![Object::mesh(
-        prisma(p.at.x, p.at.y).map_err(no_mueve)?,
-    )])
+        .map(|p| vec![Object::mesh(prisma(p.at.x, p.at.y))])
+        .unwrap_or_default()
 }
 
 /// A hexagonal prism along x, centred at (0, `y`, `z`): six sides wound
-/// outward, and the two caps.
-fn prisma(z: f64, y: f64) -> Result<Mesh, motoreel::MeshError> {
+/// outward, and the two caps. Served points are finite (JSON has no NaN), so
+/// the mesh is always valid.
+fn prisma(z: f64, y: f64) -> Mesh {
     use garust::pga::Point;
     const LADOS: usize = 6;
     let anillo = |x: f64| {
@@ -141,6 +132,7 @@ fn prisma(z: f64, y: f64) -> Result<Mesh, motoreel::MeshError> {
     caras.push(MeshFace::new((0..LADOS).rev().collect(), 0));
     caras.push(MeshFace::new((LADOS..2 * LADOS).collect(), 0));
     Mesh::new(vertices, caras, vec![rampa(tokens::ACERO, Layer::Solid)])
+        .unwrap_or_else(|_| unreachable!("a finite hexagonal prism is a valid convex mesh"))
 }
 
 fn mirar(finish: &dyn motoreel::Finish) -> Look<'_> {
@@ -162,13 +154,14 @@ fn facetas() -> Faceted {
         .unwrap_or_else(|_| unreachable!("three bands and a positive stroke are valid"))
 }
 
-/// The x-ray finish in the toy's colour (fbf's `rayos_con`).
+/// The x-ray finish in the toy's colour: fbf's `rayos_con` with `rayos`'
+/// glass (alpha 0.14, edge 0.1), `tres_d/camara.rs`.
 fn rayos() -> XRay {
     let vidrio = Glass {
         tint: tokens::VIDRIO,
-        alpha: 0.22,
+        alpha: 0.14,
         edge_width: 1.6 / reparto::ESCALA,
-        edge_alpha: 0.5,
+        edge_alpha: 0.1,
     };
     let brillo = Glow {
         width: 14.0 / reparto::ESCALA,
@@ -208,7 +201,7 @@ fn carne() -> Carne {
         sombra: uno(tokens::SOMBRA, Layer::Skin),
         carga: rampa(tokens::CARGA, Layer::Skin),
         hueso: rampa(tokens::HUESO, Layer::Skin),
-        neutro: musculo.mix(&rampa(tokens::HUESO, Layer::Skin), 0.6),
+        neutro: musculo.mix(&rampa(tokens::MANGA, Layer::Skin), 0.6),
     }
 }
 

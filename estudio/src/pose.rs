@@ -54,9 +54,7 @@ pub fn posada(
             abre: ABRE_M,
         }),
     };
-    let figura = Sagital::new(&q, *ajuste).map_err(|e| ErrorFigura::Pose {
-        detalle: e.to_string(),
-    })?;
+    let figura = Sagital::new(&q, *ajuste).map_err(ErrorFigura::Pose)?;
     Ok(if pelvis_encima {
         figura.con_pelvis_encima()
     } else {

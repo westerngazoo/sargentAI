@@ -50,8 +50,8 @@ pub fn pelvis_encima(azimut: f64) -> bool {
 }
 
 /// The orbit camera about `centro` (world, m) at `azimut` (rad, 0 the front),
-/// [`DISTANCIA_M`] away and [`ELEVACION`]° up, its scale [`PX_POR_M`] at the
-/// centre. Prior art: fbf's `Columna::camara_arco`.
+/// 4.3 m away and 1° up, its scale 300 px per metre at the centre. Prior art:
+/// fbf's `Columna::camara_arco`.
 #[must_use]
 pub fn camara(centro: [f64; 3], azimut: f64) -> Camera {
     let giro = Motor3::rotor(azimut, Pga3::basis(0b0101));
