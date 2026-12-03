@@ -464,7 +464,7 @@ Each slice is one PR of 100–400 lines, tests first.
   its CI job; `Respuesta::de_json`. *Tests:* every library entry's
   description and range serialized from `fitai-core` parses; an unknown
   joint, group, assumption or reason is an error (AC26).
-- [ ] **69-c. State, actions, effects (one figure).** `Estado`, `Accion`,
+- [x] **69-c. State, actions, effects (one figure).** `Estado`, `Accion`,
   `Efecto`, `aplicar`, `tempo`, `limites`, and `camara`'s initial view and
   wrap. *Tests:* every transition and every refused value (AC1, AC2); body,
   load and opening produce `PedirRango`; `Datos` fills the place; a stale
