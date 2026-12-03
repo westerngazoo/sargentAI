@@ -78,7 +78,7 @@ fn esperada(g: GrupoResistente) -> Fila {
         },
         R::PlantarFlexors => Fila {
             color: None,
-            sin_color: &[(Grupo::Pantorrilla, Motivo::CruzaDosArticulaciones)],
+            sin_color: &[(Grupo::Pantorrilla, Motivo::PendienteFisico)],
         },
         R::ElbowFlexors => Fila {
             color: None,
@@ -204,13 +204,13 @@ fn the_hip_extensors_colour_the_gluteo_and_the_knee_extensors_the_cuadriceps() {
 }
 
 #[test]
-fn the_isquiotibiales_and_the_pantorrilla_stay_uncoloured_because_they_cross_two_joints() {
+fn the_isquiotibiales_stay_uncoloured_because_they_cross_two_joints() {
     let dos: Vec<Grupo> = sin_color()
         .into_iter()
         .filter(|(_, m)| *m == Motivo::CruzaDosArticulaciones)
         .map(|(g, _)| g)
         .collect();
-    assert_eq!(dos, [Grupo::Isquiotibiales, Grupo::Pantorrilla]);
+    assert_eq!(dos, [Grupo::Isquiotibiales]);
     // The isquiotibiales are named on the hip's row, which the glúteo
     // colours; the ankle's row colours nothing.
     assert!(fila(GrupoResistente::HipExtensors)
@@ -220,7 +220,7 @@ fn the_isquiotibiales_and_the_pantorrilla_stay_uncoloured_because_they_cross_two
 }
 
 #[test]
-fn the_arm_and_shoulder_groups_stay_uncoloured_until_fisico_approves_them() {
+fn the_pantorrilla_and_the_arm_and_shoulder_groups_stay_uncoloured_until_fisico_approves_them() {
     let pendientes: Vec<Grupo> = sin_color()
         .into_iter()
         .filter(|(_, m)| *m == Motivo::PendienteFisico)
@@ -229,6 +229,7 @@ fn the_arm_and_shoulder_groups_stay_uncoloured_until_fisico_approves_them() {
     assert_eq!(
         pendientes,
         [
+            Grupo::Pantorrilla,
             Grupo::Triceps,
             Grupo::Biceps,
             Grupo::Dorsal,
@@ -236,6 +237,7 @@ fn the_arm_and_shoulder_groups_stay_uncoloured_until_fisico_approves_them() {
         ]
     );
     for g in [
+        GrupoResistente::PlantarFlexors,
         GrupoResistente::ElbowExtensors,
         GrupoResistente::ElbowFlexors,
         GrupoResistente::ShoulderExtensors,
@@ -314,7 +316,7 @@ fn a_served_bottom_frame_lights_the_gluteo_at_the_hip_s_step_and_the_cuadriceps_
 }
 
 #[test]
-fn the_standing_frame_whose_knee_its_flexors_hold_lights_only_the_gluteo() {
+fn the_standing_frame_whose_knee_its_flexors_hold_lights_the_cuadriceps_at_step_zero() {
     let r = completa(200.0);
     let moments = &r.rango.frames[0].moments;
     let cadera = de(moments, Articulacion::Hip);
@@ -324,9 +326,15 @@ fn the_standing_frame_whose_knee_its_flexors_hold_lights_only_the_gluteo() {
         GrupoResistente::KneeFlexors,
         "premise: standing under 200 kg, the knee's flexors hold it"
     );
+    // The knee is computed: its extensors are asked nothing, step 0, not
+    // «sin dato».
     assert_eq!(
         capas(moments, ESCALA_NM).enciende,
-        [Some((Grupo::Gluteo, luz(cadera))), None, None]
+        [
+            Some((Grupo::Gluteo, luz(cadera))),
+            Some((Grupo::Cuadriceps, 0.0)),
+            None
+        ]
     );
 }
 
@@ -344,6 +352,10 @@ fn no_served_frame_lights_anything_but_the_gluteo_and_the_cuadriceps_in_steps() 
                 },
                 "{kg} kg, frame {i}"
             );
+            let lit: Vec<Grupo> = c.enciende.iter().flatten().map(|(g, _)| *g).collect();
+            for (n, g) in lit.iter().enumerate() {
+                assert!(!lit[..n].contains(g), "{kg} kg, frame {i}: {g:?} lit twice");
+            }
             for (g, k) in c.enciende.iter().flatten() {
                 assert!(
                     matches!(g, Grupo::Gluteo | Grupo::Cuadriceps),
@@ -359,10 +371,24 @@ fn no_served_frame_lights_anything_but_the_gluteo_and_the_cuadriceps_in_steps() 
 }
 
 #[test]
-fn a_frame_whose_moments_all_go_to_uncoloured_groups_lights_nothing() {
+fn a_joint_its_flexors_hold_lights_its_extensors_group_at_step_zero() {
     let moments = [
         momento(Articulacion::Hip, GrupoResistente::HipFlexors, -300.0),
         momento(Articulacion::Knee, GrupoResistente::KneeFlexors, -400.0),
+    ];
+    assert_eq!(
+        capas(&moments, ESCALA_NM).enciende,
+        [
+            Some((Grupo::Gluteo, 0.0)),
+            Some((Grupo::Cuadriceps, 0.0)),
+            None
+        ]
+    );
+}
+
+#[test]
+fn a_frame_whose_moments_all_go_to_uncoloured_joints_lights_nothing() {
+    let moments = [
         momento(Articulacion::Ankle, GrupoResistente::PlantarFlexors, 600.0),
         momento(Articulacion::Lumbar, GrupoResistente::SpinalErectors, 800.0),
         momento(Articulacion::Elbow, GrupoResistente::ElbowFlexors, -90.0),
