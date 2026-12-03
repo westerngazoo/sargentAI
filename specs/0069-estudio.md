@@ -463,7 +463,7 @@ pub fn cuadro(estado: &Estado, t: f64) -> Vec<Prim2> { /* escena + tablero + con
 
 Each slice is one PR of 100–400 lines, tests first.
 
-- [ ] **69-0 (motoreel).** motoreel depends on garust by git rev. *Test:*
+- [x] **69-0 (motoreel).** motoreel depends on garust by git rev. *Test:*
   this repository's CI builds a crate that depends on `motoreel-humano` by
   git.
 - [ ] **69-0b (motoreel).** A one-arm sagittal pose with its side
@@ -481,7 +481,7 @@ Each slice is one PR of 100–400 lines, tests first.
   answer; every index reached by `profundidad` and by playback is a served
   frame, a stopped and a rejected range included (AC18); the camera held
   while the skin opens (the whole 0.5 s until 69-g1 sets `Peel`'s stagger).
-- [ ] **69-d. The fitted, posed figure (squat).** `ajuste`, `pose`,
+- [x] **69-d. The fitted, posed figure (squat).** `ajuste`, `pose`,
   `escena`, `cuadro` in the three layers' end states, SVG and PPM; the
   figure's tokens (`tokens.rs`, the rest in 69-f1) and its region
   (`reparto.rs`: x 92–988 px, y 250–940 px of the README's table, the rest
