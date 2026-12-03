@@ -515,7 +515,7 @@ Each slice is one PR of 100–400 lines, tests first.
   together, fbf's rule), every other group `Fondo::SinDato(0.5)`.
   *Tests:* the table, isquiotibiales and v1's uncoloured groups without
   colour (AC13, AC14); the scale test and «fuera de escala» (AC16).
-- [ ] **69-f1. Letters, tokens, layout.** `letras`, `tokens`, `reparto`.
+- [x] **69-f1. Letters, tokens, layout.** `letras`, `tokens`, `reparto`.
   The three fonts copied from rotorf-sico's `brand/fonts/` (untracked there;
   SHA-256 in `estudio/assets/fonts/README.md`), their OFL texts from upstream
   (google/fonts, JetBrains); the README's pt map to canvas px as
