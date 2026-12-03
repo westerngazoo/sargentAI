@@ -13,8 +13,6 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 mod comun;
-// `servido::detenida` (a stopped bodyweight squat) is not drawn here: a
-// bodyweight squat serves no `bar` for the hands (see the 69-d report).
 #[allow(dead_code)]
 mod servido;
 
@@ -27,7 +25,7 @@ use motoreel::{FrameSink, PpmSink, Prim2, Pt2, Seg, SvgSink};
 use serde_json::Value;
 
 use comun::{a_json, sentadilla};
-use servido::{abrir, completa, hacer, rechazada, servir};
+use servido::{abrir, completa, detenida, hacer, rechazada, servir};
 
 /// The instant every frame is drawn at: past every layer's animation.
 const T: f64 = 10.0;
@@ -240,14 +238,6 @@ fn a_missing_length_or_point_draws_no_figure() {
             .expect("body_lengths is an array")
             .retain(|m| m["key"] != "ankle_height");
     });
-    let sin_barra = mutada(|r| {
-        for f in r["frames"].as_array_mut().expect("frames is an array") {
-            f["points"]
-                .as_array_mut()
-                .expect("points is an array")
-                .retain(|p| p["name"] != "bar");
-        }
-    });
     let sin_cadera_al_fondo = mutada(|r| {
         let ultimo = r["frames"].as_array().expect("frames").len() - 1;
         r["frames"][ultimo]["points"]
@@ -257,7 +247,6 @@ fn a_missing_length_or_point_draws_no_figure() {
     });
     for (que, respuesta, k) in [
         ("no ankle height", sin_tobillo, 0.0),
-        ("no bar", sin_barra, 0.0),
         ("no hip at the bottom", sin_cadera_al_fondo, 1.0),
     ] {
         let e = servir(&abrir(), respuesta, 0.0);
@@ -334,4 +323,15 @@ fn equal_states_write_equal_ppm_bytes() {
     assert!(a.starts_with(cabecera), "a 1080 × 1920 PPM");
     assert_eq!(a.len(), cabecera.len() + 1080 * 1920 * 3);
     assert!(a == b, "two writes of equal states differ");
+}
+
+#[test]
+fn a_bodyweight_squat_serves_no_bar_and_still_draws_its_figure() {
+    for (que, respuesta) in [("complete", completa(0.0)), ("stopped", detenida())] {
+        for k in [0.0, 1.0] {
+            let e = servir(&abrir(), respuesta.clone(), 0.0);
+            let e = hacer(&e, Accion::Profundidad(k), 0.0);
+            assert!(!cuadro(&e, T).is_empty(), "{que} at k = {k}: a figure");
+        }
+    }
 }

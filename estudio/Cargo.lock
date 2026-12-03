@@ -62,6 +62,7 @@ name = "estudio"
 version = "0.1.0"
 dependencies = [
  "fitai-core",
+ "garust",
  "motoreel",
  "motoreel-humano",
  "serde",

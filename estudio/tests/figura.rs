@@ -46,7 +46,9 @@ const LARGOS: [&str; 7] = [
 ];
 
 /// Every point a squat frame's pose reads.
-const PUNTOS: [&str; 5] = ["ankle", "knee", "hip", "shoulder", "bar"];
+/// The points a pose cannot do without. `bar` is not one: no bar is served
+/// without a load, and the arms then reach forward.
+const PUNTOS: [&str; 4] = ["ankle", "knee", "hip", "shoulder"];
 
 /// The squat at [`CARGA_KG`] for the 1.75 m body with the lifter's
 /// `medidas`, as served and parsed.
@@ -119,7 +121,7 @@ fn ajustado(r: &Rango, que: &str) -> Ajuste {
 
 /// Frame `i` of `r` posed, which must be accepted.
 fn posado(r: &Rango, a: &Ajuste, i: usize, encima: bool, que: &str) -> Sagital {
-    posada(r, *a, i, encima).unwrap_or_else(|e| panic!("{que}, frame {i}: must pose: {e}"))
+    posada(r, a, i, encima).unwrap_or_else(|e| panic!("{que}, frame {i}: must pose: {e}"))
 }
 
 /// The drawn joint of `seg`, `(z, y)`.
@@ -358,7 +360,7 @@ fn a_rejected_range_still_fits_its_body_but_has_no_frame_to_pose() {
     assert!(r.frames.is_empty(), "premise: no frames");
     let a = ajustado(&r, "rejected");
     assert_eq!(
-        posada(&r, a, 0, false).err(),
+        posada(&r, &a, 0, false).err(),
         Some(ErrorFigura::Falta {
             clave: "frame".to_owned()
         })
@@ -465,7 +467,7 @@ fn a_frame_missing_a_point_is_a_refusal_naming_the_point() {
         })
         .rango;
         let a = ajustado(&r, "standard");
-        let error = posada(&r, a, 0, false)
+        let error = posada(&r, &a, 0, false)
             .err()
             .unwrap_or_else(|| panic!("frame 0 without `{nombre}` must be refused"));
         assert_eq!(
@@ -479,8 +481,28 @@ fn a_frame_missing_a_point_is_a_refusal_naming_the_point() {
             "«{error}» names `{nombre}`"
         );
         assert!(
-            posada(&r, a, 1, false).is_ok(),
+            posada(&r, &a, 1, false).is_ok(),
             "only frame 0 lost `{nombre}`"
+        );
+    }
+}
+
+#[test]
+fn a_frame_without_a_bar_poses_with_the_arms_forward() {
+    let r = mutada(|r| {
+        for f in r["frames"].as_array_mut().expect("frames is an array") {
+            f["points"]
+                .as_array_mut()
+                .expect("points is an array")
+                .retain(|p| p["name"] != "bar");
+        }
+    })
+    .rango;
+    let a = ajustado(&r, "standard");
+    for i in [0, r.frames.len() - 1] {
+        assert!(
+            posada(&r, &a, i, false).is_ok(),
+            "frame {i} poses without a bar"
         );
     }
 }
@@ -490,7 +512,7 @@ fn a_frame_past_the_served_ones_is_a_refusal_naming_the_frame() {
     let r = respuesta(&[]).rango;
     let a = ajustado(&r, "standard");
     for i in [r.frames.len(), r.frames.len() + 1, usize::MAX] {
-        let error = posada(&r, a, i, false)
+        let error = posada(&r, &a, i, false)
             .err()
             .unwrap_or_else(|| panic!("frame {i} of {} must be refused", r.frames.len()));
         assert_eq!(
@@ -504,7 +526,7 @@ fn a_frame_past_the_served_ones_is_a_refusal_naming_the_frame() {
             "«{error}» names `frame`"
         );
     }
-    assert!(posada(&r, a, r.frames.len() - 1, false).is_ok());
+    assert!(posada(&r, &a, r.frames.len() - 1, false).is_ok());
 }
 
 #[test]
@@ -527,7 +549,7 @@ fn a_pose_motoreel_refuses_is_a_pose_refusal() {
     })
     .rango;
     let a = ajustado(&r, "standard");
-    match posada(&r, a, 0, false) {
+    match posada(&r, &a, 0, false) {
         Err(ErrorFigura::Pose { detalle }) => {
             assert!(!detalle.is_empty(), "the refusal says why");
         }
