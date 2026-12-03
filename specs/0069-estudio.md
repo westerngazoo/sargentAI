@@ -479,7 +479,15 @@ Each slice is one PR of 100–400 lines, tests first.
   frame, a stopped and a rejected range included (AC18); the camera held
   while the skin opens (the whole 0.5 s until 69-g1 sets `Peel`'s stagger).
 - [ ] **69-d. The fitted, posed figure (squat).** `ajuste`, `pose`,
-  `escena`, `cuadro` in the three layers, SVG and PPM. *Tests:* drawn joints
+  `escena`, `cuadro` in the three layers' end states, SVG and PPM; the
+  figure's tokens (`tokens.rs`, the rest in 69-f1) and its region
+  (`reparto.rs`: x 92–988 px, y 250–940 px of the README's table, the rest
+  in 69-f1); the orbit camera and `pelvis_encima` (`camara.rs`). motoreel
+  and motoreel-humano at motoreel `0dfc89c`; the orbit is centred on the
+  hip of the first served frame (standing), so the descent shows; the bar
+  is drawn without plates (plates by load need their own rule); the
+  layers' animations are 69-g1's and the colour 69-e's; AC12 is tested on
+  the typed refusal, its text on screen joins with `letras` (69-f). *Tests:* drawn joints
   on the served points for the standard body and the range ends (AC10,
   AC11); a refused length (AC12); equal bytes for equal states (AC3).
 - [ ] **69-e. Colour and scale (pure).** `grupos`, `escala`.
@@ -566,3 +574,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   camera holds for the whole skin opening until 69-g1.
 - 2026-12-03 — §2.4 at the 69-c review: the prose names the one-figure
   actions, and the held camera covers `vista_inicial` and folds on `aplicar`.
+- 2026-12-03 — the 69-d outline (owner, 2026-12-03, its six decisions):
+  motoreel at `0dfc89c`; the orbit centred on the first frame's hip; the bar
+  without plates; the layers' end states; the figure's region from the
+  README; AC12 on the typed refusal.
