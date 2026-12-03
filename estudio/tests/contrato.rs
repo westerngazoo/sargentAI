@@ -17,9 +17,9 @@ use std::fmt::Debug;
 
 use comun::{a_json, calcular, sentadilla, sentadilla_rechazada, CUADROS};
 use estudio::{
-    Articulacion, Descripcion, Fin, Fotograma, Fuente, Grupo, GrupoControl, Incognita, Medida,
-    MedidaUsada, Parametro, Posicion, Raiz, Rango, Razon, Rechazo, Respuesta, Supuesto, Tipo,
-    Valor,
+    Articulacion, Descripcion, Fin, Fotograma, Fuente, GrupoControl, GrupoResistente, Incognita,
+    Medida, MedidaUsada, Parametro, Posicion, Raiz, Rango, Razon, RechazoSentadilla, Respuesta,
+    Supuesto, Tipo, Valor,
 };
 use fitai_core::biomech::{Assumption, Joint, Position, Rejection, ResistingGroup, Root, Unknown};
 use fitai_core::exercise::{
@@ -54,20 +54,20 @@ const ARTICULACIONES: [Joint; 6] = [
     Joint::Shoulder,
 ];
 
-fn grupo(g: ResistingGroup) -> Grupo {
+fn grupo(g: ResistingGroup) -> GrupoResistente {
     match g {
-        ResistingGroup::HipExtensors => Grupo::HipExtensors,
-        ResistingGroup::HipFlexors => Grupo::HipFlexors,
-        ResistingGroup::KneeExtensors => Grupo::KneeExtensors,
-        ResistingGroup::KneeFlexors => Grupo::KneeFlexors,
-        ResistingGroup::PlantarFlexors => Grupo::PlantarFlexors,
-        ResistingGroup::Dorsiflexors => Grupo::Dorsiflexors,
-        ResistingGroup::SpinalErectors => Grupo::SpinalErectors,
-        ResistingGroup::Abdominals => Grupo::Abdominals,
-        ResistingGroup::ElbowExtensors => Grupo::ElbowExtensors,
-        ResistingGroup::ElbowFlexors => Grupo::ElbowFlexors,
-        ResistingGroup::ShoulderExtensors => Grupo::ShoulderExtensors,
-        ResistingGroup::ShoulderFlexors => Grupo::ShoulderFlexors,
+        ResistingGroup::HipExtensors => GrupoResistente::HipExtensors,
+        ResistingGroup::HipFlexors => GrupoResistente::HipFlexors,
+        ResistingGroup::KneeExtensors => GrupoResistente::KneeExtensors,
+        ResistingGroup::KneeFlexors => GrupoResistente::KneeFlexors,
+        ResistingGroup::PlantarFlexors => GrupoResistente::PlantarFlexors,
+        ResistingGroup::Dorsiflexors => GrupoResistente::Dorsiflexors,
+        ResistingGroup::SpinalErectors => GrupoResistente::SpinalErectors,
+        ResistingGroup::Abdominals => GrupoResistente::Abdominals,
+        ResistingGroup::ElbowExtensors => GrupoResistente::ElbowExtensors,
+        ResistingGroup::ElbowFlexors => GrupoResistente::ElbowFlexors,
+        ResistingGroup::ShoulderExtensors => GrupoResistente::ShoulderExtensors,
+        ResistingGroup::ShoulderFlexors => GrupoResistente::ShoulderFlexors,
     }
 }
 
@@ -168,13 +168,13 @@ fn incognita(u: Unknown) -> Incognita {
 /// Every [`Unknown`]; [`incognita`]'s `match` is the compile-time guard.
 const INCOGNITAS: [Unknown; 2] = [Unknown::TrunkAngle, Unknown::ShankAngle];
 
-fn rechazo(r: Rejection) -> Rechazo {
+fn rechazo(r: Rejection) -> RechazoSentadilla {
     match r {
-        Rejection::DoesNotBalance { unknown } => Rechazo::DoesNotBalance {
+        Rejection::DoesNotBalance { unknown } => RechazoSentadilla::DoesNotBalance {
             unknown: incognita(unknown),
         },
         Rejection::AnatomicallyImplausible { joint, angle_deg } => {
-            Rechazo::AnatomicallyImplausible {
+            RechazoSentadilla::AnatomicallyImplausible {
                 joint: articulacion(joint),
                 angle_deg,
             }
@@ -183,7 +183,7 @@ fn rechazo(r: Rejection) -> Rechazo {
             limiting,
             needed_deg,
             available_deg,
-        } => Rechazo::DepthNotReachable {
+        } => RechazoSentadilla::DepthNotReachable {
             limiting: articulacion(limiting),
             needed_deg,
             available_deg,
@@ -260,6 +260,10 @@ fn fuente(s: Source) -> Fuente {
 
 /// Every [`Source`]; [`fuente`]'s `match` is the compile-time guard.
 const FUENTES: [Source; 3] = [Source::Measured, Source::Table, Source::Standard];
+
+/// Every [`Group`]; [`grupo_control`]'s `match` is the compile-time guard.
+/// No library entry serves `machine` yet, so only this list reaches it.
+const GRUPOS_CONTROL: [Group; 3] = [Group::Motion, Group::Machine, Group::Load];
 
 fn grupo_control(g: Group) -> GrupoControl {
     match g {
@@ -471,7 +475,7 @@ fn a_rejected_squat_parses_as_depth_not_reachable_with_no_frames_and_its_lengths
     let rango = &respuesta.rango;
     let Fin::Rejected {
         reason:
-            Razon::Squat(Rechazo::DepthNotReachable {
+            Razon::Squat(RechazoSentadilla::DepthNotReachable {
                 limiting,
                 needed_deg,
                 available_deg,
@@ -580,4 +584,9 @@ fn every_core_end_with_each_reason_parses_to_its_mirror() {
 #[test]
 fn every_core_source_parses_to_its_mirror() {
     assert_espejo(&FUENTES, |s| fuente(*s));
+}
+
+#[test]
+fn every_core_control_group_parses_to_its_mirror() {
+    assert_espejo(&GRUPOS_CONTROL, |g| grupo_control(*g));
 }

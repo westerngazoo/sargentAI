@@ -4,7 +4,7 @@
 mod respuesta;
 
 pub use respuesta::{
-    Articulacion, Descripcion, ErrorRespuesta, Fin, Fotograma, Fuente, Grupo, GrupoControl,
-    Incognita, Medida, MedidaUsada, Momento, Parametro, Posicion, Punto, Raiz, Rango, Razon,
-    Rechazo, Respuesta, Supuesto, Tipo, Valor, Xy,
+    Articulacion, Descripcion, ErrorRespuesta, Fin, Fotograma, Fuente, GrupoControl,
+    GrupoResistente, Incognita, Medida, MedidaUsada, Momento, Parametro, Posicion, Punto, Raiz,
+    Rango, Razon, RechazoSentadilla, Respuesta, Supuesto, Tipo, Valor, Xy,
 };

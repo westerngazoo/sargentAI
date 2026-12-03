@@ -1,3 +1,5 @@
+# A copy of backend/rust-toolchain.toml (a separate workspace cannot share
+# it), plus the wasm32 target (SPEC-0069 §2.1). Bump both together.
 [toolchain]
 channel = "1.95.0"
 components = ["rustfmt", "clippy"]

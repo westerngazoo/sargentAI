@@ -16,9 +16,16 @@ thiserror = "2"
 
 # The contract test (SPEC-0069 §2.3) serializes the library's own output.
 # Never a normal dependency: the crate computes no physics (R-0069 AC26).
+#
+# It brings fitai-core's own dependencies (garust by rev, serde) into this
+# lockfile: a change to them in `backend/` fails this job's `--locked` until
+# `cargo update` runs here. Intended: the contract compiles against the real
+# core.
 [dev-dependencies]
 fitai-core = { path = "../backend/crates/core" }
 
+# A copy of `backend/Cargo.toml`'s `[workspace.lints]`: a separate workspace
+# cannot inherit them. Change both together.
 [lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"

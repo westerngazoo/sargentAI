@@ -14,7 +14,18 @@ use serde::Deserialize;
 
 /// An exercise's served description and range: the engine's answer the
 /// Estudio draws (R-0069 AC26).
+///
+/// `#[non_exhaustive]`: no literal outside this crate, so [`Self::de_json`]
+/// stays the only constructor and R-0069 AC26's equality holds by
+/// construction (SPEC-0069 §2.3):
+///
+/// ```compile_fail
+/// # fn rotorf(d: estudio::Descripcion, r: estudio::Rango) {
+/// let _ = estudio::Respuesta { descripcion: d, rango: r };
+/// # }
+/// ```
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Respuesta {
     /// `GET /exercise-models/:id`.
     pub descripcion: Descripcion,
@@ -197,7 +208,7 @@ pub struct Momento {
     /// The joint.
     pub joint: Articulacion,
     /// The group that resists it.
-    pub resisting: Grupo,
+    pub resisting: GrupoResistente,
     /// N·m, signed: positive loads the extensors.
     pub moment: f64,
     /// The ± from the placement spreads, N·m.
@@ -249,18 +260,30 @@ pub enum Articulacion {
 /// each joint's extensors resist a positive moment, its flexors a negative one).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Grupo {
+pub enum GrupoResistente {
+    /// Resist a positive hip moment.
     HipExtensors,
+    /// Resist a negative hip moment.
     HipFlexors,
+    /// Resist a positive knee moment.
     KneeExtensors,
+    /// Resist a negative knee moment.
     KneeFlexors,
+    /// Resist a positive ankle moment.
     PlantarFlexors,
+    /// Resist a negative ankle moment.
     Dorsiflexors,
+    /// Resist a positive lumbar moment.
     SpinalErectors,
+    /// Resist a negative lumbar moment.
     Abdominals,
+    /// Resist a positive elbow moment.
     ElbowExtensors,
+    /// Resist a negative elbow moment.
     ElbowFlexors,
+    /// Resist a positive shoulder moment.
     ShoulderExtensors,
+    /// Resist a negative shoulder moment.
     ShoulderFlexors,
 }
 
@@ -269,24 +292,49 @@ pub enum Grupo {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "assumption")]
 pub enum Supuesto {
+    /// Everything happens in one plane.
     SagittalPlane,
+    /// Moment equilibrium, no acceleration terms.
     QuasiStatic,
+    /// Segments are rigid.
     RigidSegments,
-    SinglePosture { at: Posicion },
+    /// One posture, not a rep.
+    SinglePosture {
+        /// Which posture.
+        at: Posicion,
+    },
+    /// The posture was solved under a convention, not observed.
     SolvedBaseline,
+    /// The trunk is one rigid link through L5/S1.
     RigidTrunkLumbar,
+    /// Segment masses are table fractions of body mass.
     TableDerivedMasses,
+    /// At least one length came from the table.
     TableDerivedLengths,
+    /// The knee tracks over the foot in the frontal plane.
     KneesTrackFeet,
+    /// Body fat is not in the model.
     BodyFatIgnored,
+    /// The range's upright is a straight body over the mid-foot.
     StraightBodyUpright,
+    /// Shank and femur advance together by convention.
     JointsAdvanceTogether,
+    /// The standard body's dorsiflexion was used.
     StandardDorsiflexion,
-    FixedRoot { at: Raiz },
+    /// The tree is rooted at a point held fixed.
+    FixedRoot {
+        /// Which point.
+        at: Raiz,
+    },
+    /// No balance is solved.
     BalanceNotModelled,
+    /// The moments are one arm's.
     OneArm,
+    /// The grip sits at the hand's centre of mass.
     GripAtHandCom,
+    /// The moving joint's angle is interpolated linearly.
     InterpolatedMotion,
+    /// A generic 1:1 cable station without friction.
     GenericCableStation,
 }
 
@@ -335,7 +383,7 @@ pub enum Fin {
 #[serde(rename_all = "snake_case", tag = "source")]
 pub enum Razon {
     /// The squat's own rejection.
-    Squat(Rechazo),
+    Squat(RechazoSentadilla),
     /// The squat's convention passes horizontal on the way down.
     ConventionPassesHorizontal,
 }
@@ -343,7 +391,7 @@ pub enum Razon {
 /// Why the squat rejected a posture (SPEC-0045 `Rejection`).
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "reason")]
-pub enum Rechazo {
+pub enum RechazoSentadilla {
     /// The balance has no solution in the unknown's domain.
     DoesNotBalance {
         /// Which unknown ran out of domain.
