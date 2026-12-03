@@ -106,27 +106,28 @@ must be given its text and colour rule here before it is shown.
 
 ```rust
 pub struct Estado {
-    pub figuras: Figuras,              // Una(Lugar) | Vs { grupo, a: Option<Lugar>, b: Option<Lugar> }
+    pub lugar: Lugar,                  // 69-i: `figuras: Figuras` = Una(Lugar) | Vs { grupo, a, b }
     pub cuerpo: Cuerpo,                // Estandar | Mio
-    pub carga_kg: f64,                 // one figure; in VS each Lugar holds its own
-    pub cuadro_i: usize,               // index into the served frames (§2.5)
+    pub profundidad: f64,              // k ∈ [0, 1] (AC1); the frame index is derived (§2.5)
     pub reproduciendo: Option<f64>,    // the instant playback started
     pub capa: Capa,                    // Piel | Musculo | RayosX
-    pub capa_desde: f64,               // when the last layer change started (AC7)
+    pub cambio: Option<Cambio>,        // the last layer change: { desde: Capa, en: f64 } (AC7)
     pub azimut: f64,                   // radians, wrapped to [0, 2π)
     pub giro_pendiente: f64,           // turns held while the skin starts to open (AC7)
-    pub tocado: Option<Grupo>,
     pub modo: Modo,                    // App | Reel
     pub tiempo_subida: Option<f64>,    // seconds, measured (R-0069 OQ-7)
-    pub aros: Vec<(Pt2, f64)>,         // reel mode's touch rings; pruned after 0.15 s
+    // 69-g2: `tocado: Option<motoreel_humano::Grupo>`; 69-h: `aros`, the
+    // reel's touch rings, pruned after 0.15 s.
 }
 pub struct Lugar {
     pub ejercicio: String,
     pub carga_kg: f64,                   // this place's load, within limites.rs
     pub vigente: Option<Arc<Respuesta>>, // the last answer drawn
     pub pedido: Option<Ficha>,           // the request in flight, if any
-    pub rechazo: Option<Rechazo>,        // the last request's failure, shown as AC12 shows a refusal
+    pub fallo: Option<Motivo>,           // the last request's failure, shown as AC12 shows a refusal
 }
+// Motivo { SinConexion, Campo(String), Ilegible }: the crate's own type, Clone
+// and PartialEq, never `ErrorRespuesta` (which holds a serde_json::Error).
 ```
 
 `aplicar(&Estado, Accion, ahora: f64) -> Result<(Estado, Vec<Efecto>),
@@ -158,14 +159,21 @@ differently (a bar, a sled); the body is shared. Dart holds no Estudio
 logic: it only carries effects to the API client and answers back (R-0069
 AC27).
 
-`girar` while the skin starts to open accumulates into `giro_pendiente`;
-`cuadro` applies it once `t` passes that window (`tempo.rs`), so the camera
-holds (AC7).
+In 69-c there is one figure: the actions and effects above carry no
+`lugar`, which joins with VS in 69-i (the one ficha counter already serves
+both places).
+
+`girar` while the skin starts to open accumulates into `giro_pendiente`
+(wrapped, so it stays finite), and so does `vista_inicial`'s jump; the drawn
+azimuth (`tempo::azimut_en`) applies it once `t` passes that window, and
+each `aplicar` folds it into `azimut` once the window has passed, so the
+camera holds (AC7).
 
 ### 2.5 Frames: only served postures
 
-The figure is always at a served frame. `profundidad(k)` selects
-`round(k · (n − 1))`; playback steps through the frames over a fixed rep
+The figure is always at a served frame. The state holds the depth `k`; the
+frame is `round(k · (61 − 1))`, held at the last served frame when fewer
+were served (a stopped range) and none when none were (a rejected one); playback steps through the frames over a fixed rep
 duration (2.4 s down and up, in `tempo.rs`). There is no interpolation, so
 every drawn posture carries its own numbers and none is invented (R-0069
 AC18). The host asks for 61 frames.
@@ -462,17 +470,19 @@ Each slice is one PR of 100–400 lines, tests first.
   its CI job; `Respuesta::de_json`. *Tests:* every library entry's
   description and range serialized from `fitai-core` parses; an unknown
   joint, group, assumption or reason is an error (AC26).
-- [ ] **69-c. State, actions, effects.** `Estado`, `Accion`, `Efecto`,
-  `aplicar`, `tempo`. *Tests:* every transition and every refused value
-  (AC1, AC2); body, load and placement produce `PedirRango`; `Datos`
-  fills the place; a stale `ficha` is dropped; `DatosFallidos` shows its
-  reason and keeps the drawn answer; VS loads per place; every index
-  reached by `profundidad` and by playback is a served frame (AC18).
+- [x] **69-c. State, actions, effects (one figure).** `Estado`, `Accion`,
+  `Efecto`, `aplicar`, `tempo`, `limites`, and `camara`'s initial view and
+  wrap. *Tests:* every transition and every refused value (AC1, AC2); body,
+  load and opening produce `PedirRango`; `Datos` fills the place; a stale
+  `ficha` is dropped; `DatosFallidos` shows its reason and keeps the drawn
+  answer; every index reached by `profundidad` and by playback is a served
+  frame, a stopped and a rejected range included (AC18); the camera held
+  while the skin opens (the whole 0.5 s until 69-g1 sets `Peel`'s stagger).
 - [ ] **69-d. The fitted, posed figure (squat).** `ajuste`, `pose`,
   `escena`, `cuadro` in the three layers, SVG and PPM. *Tests:* drawn joints
   on the served points for the standard body and the range ends (AC10,
   AC11); a refused length (AC12); equal bytes for equal states (AC3).
-- [ ] **69-e. Colour and scale (pure).** `grupos`, `escala`, `limites`.
+- [ ] **69-e. Colour and scale (pure).** `grupos`, `escala`.
   *Tests:* the table, isquiotibiales and v1's uncoloured groups without
   colour (AC13, AC14); the scale test and «fuera de escala» (AC16).
 - [ ] **69-f1. Letters, tokens, layout.** `letras`, `tokens`, `reparto`.
@@ -497,7 +507,9 @@ Each slice is one PR of 100–400 lines, tests first.
   (AC28, single figure).
 - [ ] **69-i. VS.** After a second leg exercise is served (SPEC-0066's
   66-d/66-e). `vs.rs` lists each group's exercise ids and offers those the
-  library serves. *Tests:* B empty at open, a tap fills the free slot or
+  library serves; `Figuras::Vs`, the place A/B, `grupo`, `poner` and
+  `arrastrar` (moved here from 69-c). *Tests:* VS loads per place, placing
+  produces `PedirRango`, B empty at open, a tap fills the free slot or
   swaps, the 250 ms drag, the shared index, scale and camera, the dimmed
   bar and «≈» below 5 % (AC24, R-0069 OQ-8); a group with fewer than two
   served exercises says so (AC25); the CI smoke render becomes a VS script
@@ -547,3 +559,10 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   library's `UsedMeasure` keys and serves no height (owner, 2026-12-02).
 - 2026-12-03 — §2.3: each frame's assumptions are read too (owner's OK on
   the 69-b outline), so an unknown one is an error rather than skipped.
+- 2026-12-03 — the 69-c outline (owner, 2026-12-03, its seven departures):
+  VS moves to 69-i, `tocado` to 69-g2 and `aros` to 69-h; the state holds
+  the depth `k`, not a frame index; `Estado::carga_kg` dropped (the place
+  holds it); `Lugar::fallo: Option<Motivo>`; `limites.rs` moves to 69-c; the
+  camera holds for the whole skin opening until 69-g1.
+- 2026-12-03 — §2.4 at the 69-c review: the prose names the one-figure
+  actions, and the held camera covers `vista_inicial` and folds on `aplicar`.
