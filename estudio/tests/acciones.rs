@@ -79,11 +79,11 @@ fn assert_rechazo<T: std::fmt::Debug>(resultado: Result<T, ErrorAccion>, esperad
     }
 }
 
-/// `accion` at `ahora` is refused with `esperado`, and `estado` is as it was.
+/// `accion` at `ahora` is refused with `esperado`. That nothing changes is
+/// structural (`aplicar` takes `&Estado`); the next accepted action starting
+/// from the same state is tested below.
 fn assert_rechaza(estado: &Estado, accion: Accion, ahora: f64, esperado: &ErrorAccion) {
-    let antes = estado.clone();
     assert_rechazo(aplicar(estado, accion, ahora), esperado);
-    assert_eq!(*estado, antes, "a refused action changes nothing");
 }
 
 /// `accion` at `ahora` is accepted, changes nothing and asks for nothing.

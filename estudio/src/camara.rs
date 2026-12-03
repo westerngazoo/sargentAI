@@ -15,7 +15,8 @@ pub fn vista_inicial(ejercicio: &str) -> Option<f64> {
 }
 
 /// `azimut` wrapped into `[0, 2π)`: full turns and negative turns wrap, so
-/// the rotation has no end stop.
+/// the rotation has no end stop. A non-finite azimuth has no angle and gives
+/// 0; [`crate::aplicar`] never lets one in.
 #[must_use]
 pub fn envolver(azimut: f64) -> f64 {
     let r = azimut.rem_euclid(TAU);

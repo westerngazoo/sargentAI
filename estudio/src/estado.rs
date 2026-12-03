@@ -3,9 +3,7 @@
 
 use std::sync::Arc;
 
-use crate::accion::{Efecto, ErrorAccion};
 use crate::respuesta::Respuesta;
-use crate::{camara, limites, tempo};
 
 /// A request's number. The crate issues them; an answer carrying any other
 /// than the place's `pedido` is stale and dropped.
@@ -66,7 +64,7 @@ pub enum Motivo {
 pub struct Lugar {
     /// The library id.
     pub ejercicio: String,
-    /// The load, kg, within [`limites::carga_maxima`].
+    /// The load, kg, within [`crate::limites::carga_maxima`].
     pub carga_kg: f64,
     /// The last answer drawn; kept while a new one is pending.
     pub vigente: Option<Arc<Respuesta>>,
@@ -76,8 +74,9 @@ pub struct Lugar {
     pub fallo: Option<Motivo>,
 }
 
-/// The whole state of R-0069 AC1. Built only by [`Estado::nuevo`] and
-/// changed only by [`crate::aplicar`].
+/// The whole state of R-0069 AC1. Built only by [`Estado::nuevo`]; hosts
+/// change it through [`crate::aplicar`], which keeps its fields in their
+/// domains (the fields are readable, not a second way in).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Estado {
     /// The figure's exercise and answers.
@@ -92,80 +91,14 @@ pub struct Estado {
     pub capa: Capa,
     /// The last layer change.
     pub cambio: Option<Cambio>,
-    /// The camera's azimuth, radians, in `[0, 2π)`.
+    /// The camera's azimuth, radians, in `[0, 2π)`, without the held turns:
+    /// the drawn one is [`crate::tempo::azimut_en`].
     pub azimut: f64,
-    /// Turns held while the skin starts to open (AC7).
+    /// Turns held while the skin starts to open (AC7), in `[0, 2π)`.
     pub giro_pendiente: f64,
     /// App or reel.
     pub modo: Modo,
     /// The measured lift time, seconds (R-0069 OQ-7).
     pub tiempo_subida: Option<f64>,
-    ultima_ficha: u64,
-}
-
-impl Estado {
-    /// Opens on `ejercicio` with `carga_kg` on the standard body, at its
-    /// initial view, and asks for its range.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorAccion::EjercicioDesconocido`] for an exercise the Estudio does
-    /// not draw; [`ErrorAccion::Carga`] for a load outside its limit.
-    pub fn nuevo(
-        ejercicio: &str,
-        carga_kg: f64,
-        modo: Modo,
-    ) -> Result<(Self, Vec<Efecto>), ErrorAccion> {
-        let desconocido = || ErrorAccion::EjercicioDesconocido(ejercicio.to_owned());
-        let azimut = camara::vista_inicial(ejercicio).ok_or_else(desconocido)?;
-        let carga_kg = carga_valida(ejercicio, carga_kg)?;
-        let mut estado = Self {
-            lugar: Lugar {
-                ejercicio: ejercicio.to_owned(),
-                carga_kg,
-                vigente: None,
-                pedido: None,
-                fallo: None,
-            },
-            cuerpo: Cuerpo::Estandar,
-            profundidad: 0.0,
-            reproduciendo: None,
-            capa: Capa::Piel,
-            cambio: None,
-            azimut,
-            giro_pendiente: 0.0,
-            modo,
-            tiempo_subida: None,
-            ultima_ficha: 0,
-        };
-        let efecto = estado.pedir();
-        Ok((estado, vec![efecto]))
-    }
-
-    /// Issues a new request for the place as it now stands: a fresh ficha,
-    /// pending, and the previous failure cleared.
-    pub(crate) fn pedir(&mut self) -> Efecto {
-        self.ultima_ficha += 1;
-        let ficha = Ficha(self.ultima_ficha);
-        self.lugar.pedido = Some(ficha);
-        self.lugar.fallo = None;
-        Efecto::PedirRango {
-            ficha,
-            ejercicio: self.lugar.ejercicio.clone(),
-            cuerpo: self.cuerpo,
-            carga_kg: self.lugar.carga_kg,
-            cuadros: tempo::CUADROS,
-        }
-    }
-}
-
-/// `kg` if it is a load the screen offers for `ejercicio`.
-pub(crate) fn carga_valida(ejercicio: &str, kg: f64) -> Result<f64, ErrorAccion> {
-    let maxima = limites::carga_maxima(ejercicio)
-        .ok_or_else(|| ErrorAccion::EjercicioDesconocido(ejercicio.to_owned()))?;
-    if (0.0..=maxima).contains(&kg) {
-        Ok(kg)
-    } else {
-        Err(ErrorAccion::Carga(kg))
-    }
+    pub(crate) ultima_ficha: u64,
 }

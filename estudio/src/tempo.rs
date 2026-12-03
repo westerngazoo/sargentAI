@@ -40,10 +40,14 @@ pub(crate) fn inicio_desde(k: f64, ahora: f64) -> f64 {
 
 /// The served frame for depth `k` when `servidos` were served: one of the
 /// [`CUADROS`] requested, held at the last one served (a stopped range);
-/// `None` when none were (a rejected range, or no answer yet).
+/// `None` when none were (a rejected range, or no answer yet), and for a `k`
+/// that is not finite.
 #[must_use]
 pub fn indice(k: f64, servidos: usize) -> Option<usize> {
     let ultimo = servidos.checked_sub(1)?;
+    if !k.is_finite() {
+        return None;
+    }
     let pedido = (k.clamp(0.0, 1.0) * f64::from(CUADROS - 1)).round();
     // `pedido` is a whole number in [0, 60]: the cast is exact.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

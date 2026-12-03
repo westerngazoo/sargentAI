@@ -1,12 +1,13 @@
 //! SPEC-0069 §2.4 — `Accion`, `Efecto` and `aplicar`: the pure transition
-//! (R-0069 AC2). The instant comes in with the action, so a reel script
+//! (R-0069 AC2), with `Estado::nuevo`, the state's one way in. The state's
+//! types (`estado.rs`) depend on nothing here. The instant comes in with the action, so a reel script
 //! replays exactly; the crate asks for data through effects, never I/O.
 
 use std::sync::Arc;
 
-use crate::estado::{carga_valida, Cambio, Capa, Cuerpo, Estado, Ficha, Motivo};
+use crate::estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 use crate::respuesta::Respuesta;
-use crate::{camara, tempo};
+use crate::{camara, limites, tempo};
 
 /// What the lifter, the host or a reel script does.
 #[derive(Clone, Debug, PartialEq)]
@@ -108,7 +109,7 @@ pub fn aplicar(
     let mut efectos = Vec::new();
     match accion {
         Accion::Girar(delta) => girar(&mut nuevo, delta, ahora)?,
-        Accion::VistaInicial => vista_inicial(&mut nuevo)?,
+        Accion::VistaInicial => vista_inicial(&mut nuevo, ahora)?,
         Accion::Capa(capa) => {
             if capa != nuevo.capa {
                 nuevo.cambio = Some(Cambio {
@@ -187,16 +188,91 @@ fn girar(e: &mut Estado, delta: f64, ahora: f64) -> Result<(), ErrorAccion> {
         return Err(ErrorAccion::Giro(delta));
     }
     if tempo::retenida(e, ahora) {
-        e.giro_pendiente += delta;
+        // Wrapped, so enormous finite turns never overflow to infinity.
+        e.giro_pendiente = camara::envolver(e.giro_pendiente + delta);
     } else {
         e.azimut = camara::envolver(e.azimut + delta);
     }
     Ok(())
 }
 
-fn vista_inicial(e: &mut Estado) -> Result<(), ErrorAccion> {
-    e.azimut = camara::vista_inicial(&e.lugar.ejercicio)
+/// Returns to the initial view; while the camera holds, the jump waits as
+/// the held turn (AC7).
+fn vista_inicial(e: &mut Estado, ahora: f64) -> Result<(), ErrorAccion> {
+    let vista = camara::vista_inicial(&e.lugar.ejercicio)
         .ok_or_else(|| ErrorAccion::EjercicioDesconocido(e.lugar.ejercicio.clone()))?;
-    e.giro_pendiente = 0.0;
+    if tempo::retenida(e, ahora) {
+        e.giro_pendiente = camara::envolver(vista - e.azimut);
+    } else {
+        e.azimut = vista;
+        e.giro_pendiente = 0.0;
+    }
     Ok(())
+}
+
+impl Estado {
+    /// Opens on `ejercicio` with `carga_kg` on the standard body, at its
+    /// initial view, and asks for its range.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorAccion::EjercicioDesconocido`] for an exercise the Estudio does
+    /// not draw; [`ErrorAccion::Carga`] for a load outside its limit.
+    pub fn nuevo(
+        ejercicio: &str,
+        carga_kg: f64,
+        modo: Modo,
+    ) -> Result<(Self, Vec<Efecto>), ErrorAccion> {
+        let desconocido = || ErrorAccion::EjercicioDesconocido(ejercicio.to_owned());
+        let azimut = camara::vista_inicial(ejercicio).ok_or_else(desconocido)?;
+        let carga_kg = carga_valida(ejercicio, carga_kg)?;
+        let mut estado = Self {
+            lugar: Lugar {
+                ejercicio: ejercicio.to_owned(),
+                carga_kg,
+                vigente: None,
+                pedido: None,
+                fallo: None,
+            },
+            cuerpo: Cuerpo::Estandar,
+            profundidad: 0.0,
+            reproduciendo: None,
+            capa: Capa::Piel,
+            cambio: None,
+            azimut,
+            giro_pendiente: 0.0,
+            modo,
+            tiempo_subida: None,
+            ultima_ficha: 0,
+        };
+        let efecto = estado.pedir();
+        Ok((estado, vec![efecto]))
+    }
+
+    /// Issues a new request for the place as it now stands: a fresh ficha,
+    /// pending, and the previous failure cleared.
+    fn pedir(&mut self) -> Efecto {
+        self.ultima_ficha += 1;
+        let ficha = Ficha(self.ultima_ficha);
+        self.lugar.pedido = Some(ficha);
+        self.lugar.fallo = None;
+        Efecto::PedirRango {
+            ficha,
+            ejercicio: self.lugar.ejercicio.clone(),
+            cuerpo: self.cuerpo,
+            carga_kg: self.lugar.carga_kg,
+            cuadros: tempo::CUADROS,
+        }
+    }
+}
+
+/// `kg` if it is a load the screen offers for `ejercicio`.
+fn carga_valida(ejercicio: &str, kg: f64) -> Result<f64, ErrorAccion> {
+    let maxima = limites::carga_maxima(ejercicio)
+        .ok_or_else(|| ErrorAccion::EjercicioDesconocido(ejercicio.to_owned()))?;
+    if (0.0..=maxima).contains(&kg) {
+        Ok(kg)
+    } else {
+        Err(ErrorAccion::Carga(kg))
+    }
 }

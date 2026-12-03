@@ -159,9 +159,15 @@ differently (a bar, a sled); the body is shared. Dart holds no Estudio
 logic: it only carries effects to the API client and answers back (R-0069
 AC27).
 
-`girar` while the skin starts to open accumulates into `giro_pendiente`;
-`cuadro` applies it once `t` passes that window (`tempo.rs`), so the camera
-holds (AC7).
+In 69-c there is one figure: the actions and effects above carry no
+`lugar`, which joins with VS in 69-i (the one ficha counter already serves
+both places).
+
+`girar` while the skin starts to open accumulates into `giro_pendiente`
+(wrapped, so it stays finite), and so does `vista_inicial`'s jump; the drawn
+azimuth (`tempo::azimut_en`) applies it once `t` passes that window, and
+each `aplicar` folds it into `azimut` once the window has passed, so the
+camera holds (AC7).
 
 ### 2.5 Frames: only served postures
 
@@ -558,3 +564,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   the depth `k`, not a frame index; `Estado::carga_kg` dropped (the place
   holds it); `Lugar::fallo: Option<Motivo>`; `limites.rs` moves to 69-c; the
   camera holds for the whole skin opening until 69-g1.
+- 2026-12-03 — §2.4 at the 69-c review: the prose names the one-figure
+  actions, and the held camera covers `vista_inicial` and folds on `aplicar`.

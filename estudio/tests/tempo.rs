@@ -380,6 +380,40 @@ fn the_initial_view_during_the_hold_drops_the_held_turn() {
 }
 
 #[test]
+fn the_initial_view_during_the_hold_waits_for_the_window_too() {
+    let girada = hacer(&abrir(), Accion::Girar(1.0), 1.0);
+    let vista = abrir().azimut;
+    let e = hacer(&girada, Accion::Capa(Capa::Musculo), 10.0);
+    let e = hacer(&e, Accion::VistaInicial, 10.1);
+    assert_cerca(azimut_en(&e, 10.2), girada.azimut, "held where it was");
+    assert_cerca(azimut_en(&e, 10.6), vista, "then the initial view");
+    let e = hacer(&e, Accion::Pausar, 10.7);
+    assert_cerca(e.azimut, vista, "folded");
+}
+
+#[test]
+fn huge_held_turns_stay_finite_and_wrapped() {
+    let e = abriendo();
+    let e = hacer(&e, Accion::Girar(1.7e308), 10.1);
+    let e = hacer(&e, Accion::Girar(1.7e308), 10.2);
+    assert!(e.giro_pendiente.is_finite(), "{}", e.giro_pendiente);
+    assert!(
+        (0.0..TAU).contains(&e.giro_pendiente),
+        "{}",
+        e.giro_pendiente
+    );
+    let az = azimut_en(&e, 11.0);
+    assert!((0.0..TAU).contains(&az), "{az}");
+}
+
+#[test]
+fn a_depth_that_is_not_finite_has_no_frame() {
+    for k in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(indice(k, 61), None, "{k}");
+    }
+}
+
+#[test]
 fn without_a_held_turn_the_azimuth_at_any_instant_is_the_state_s() {
     let e = hacer(&abrir(), Accion::Girar(1.0), 1.0);
     for t in [-1.0, 0.0, 1.0, 10.0, 1e6] {
