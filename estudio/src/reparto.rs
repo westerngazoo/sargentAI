@@ -28,3 +28,85 @@ pub(crate) fn unidades(x: f64, y: f64) -> Pt2 {
         y: (LIENZO.1 / 2.0 - y) / ESCALA,
     }
 }
+
+/// Px per phone point (the README: 1 pt = 2.769 px).
+pub const PX_POR_PT: f64 = 2.769;
+/// The phone's status bar, pt: the README's positions count from its top.
+pub const BARRA_ESTADO_PT: f64 = 44.0;
+
+/// A vertical position of the README's table, pt, in canvas px:
+/// `(pt − 44) · 2.769`.
+#[must_use]
+pub fn y_px(pt: f64) -> f64 {
+    (pt - BARRA_ESTADO_PT) * PX_POR_PT
+}
+
+/// A size, pt, in canvas px.
+#[must_use]
+pub fn tam_px(pt: f64) -> f64 {
+    pt * PX_POR_PT
+}
+
+/// Text that is read, pt (at least).
+pub const LECTURA_PT: f64 = 16.0;
+/// Labels, pt (at least).
+pub const ETIQUETA_PT: f64 = 14.5;
+/// The board's header, mono, pt (a label).
+pub const TABLERO_PT: f64 = 15.2;
+/// A button's side, pt.
+pub const BOTON_PT: f64 = 44.0;
+
+/// A horizontal band of the layout, pt from the top of the phone.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Franja {
+    /// Its top, pt.
+    pub desde_pt: f64,
+    /// Its bottom, pt.
+    pub hasta_pt: f64,
+}
+
+/// The app bar.
+pub const BARRA: Franja = Franja {
+    desde_pt: 44.0,
+    hasta_pt: 131.0,
+};
+/// The scene: the figure and its platform.
+pub const ESCENA: Franja = Franja {
+    desde_pt: 134.0,
+    hasta_pt: 392.0,
+};
+/// The help pill, inside the scene.
+pub const PASTILLA: Franja = Franja {
+    desde_pt: 348.0,
+    hasta_pt: 378.0,
+};
+/// The layer control.
+pub const CAPAS: Franja = Franja {
+    desde_pt: 392.0,
+    hasta_pt: 436.0,
+};
+/// The board's header line, pt.
+pub const ENCABEZADO_PT: f64 = 444.0;
+/// The hip's row.
+pub const FILA_CADERA: Franja = Franja {
+    desde_pt: 466.0,
+    hasta_pt: 504.0,
+};
+/// The knee's row.
+pub const FILA_RODILLA: Franja = Franja {
+    desde_pt: 510.0,
+    hasta_pt: 548.0,
+};
+/// The scale and the provenance line.
+pub const ESCALA_Y_PROCEDENCIA: Franja = Franja {
+    desde_pt: 554.0,
+    hasta_pt: 569.0,
+};
+/// App only: play, work, power and the muscle's sheet.
+pub const SOLO_APP: Franja = Franja {
+    desde_pt: 600.0,
+    hasta_pt: 810.0,
+};
+/// From this canvas height down nothing of the app is drawn: the reel's
+/// subtitle and caption.
+pub const LIMITE_REEL_PX: f64 = 1460.0;
