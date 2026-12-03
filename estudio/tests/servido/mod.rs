@@ -4,6 +4,8 @@
 //! range (61 frames), one stopped part-way (a prefix of its frames) and a
 //! rejected one (no frames) (SPEC-0069 §2.5).
 
+use std::sync::Arc;
+
 use estudio::{aplicar, Accion, Estado, Fin, Modo, Respuesta};
 use serde_json::{json, Value};
 
@@ -35,7 +37,14 @@ pub(crate) fn servir(estado: &Estado, respuesta: Respuesta, ahora: f64) -> Estad
         .lugar
         .pedido
         .expect("premise: a request is in flight");
-    hacer(estado, Accion::Datos { ficha, respuesta }, ahora)
+    hacer(
+        estado,
+        Accion::Datos {
+            ficha,
+            respuesta: Arc::new(respuesta),
+        },
+        ahora,
+    )
 }
 
 /// The standard body's squat with `bar_kg` on the bar: complete, 61 frames.

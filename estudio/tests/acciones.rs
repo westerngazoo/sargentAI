@@ -243,7 +243,7 @@ fn todas_las_acciones(e: &Estado) -> Vec<Accion> {
         Accion::Carga(120.0),
         Accion::Datos {
             ficha,
-            respuesta: completa(100.0),
+            respuesta: Arc::new(completa(100.0)),
         },
         Accion::DatosFallidos {
             ficha,
@@ -660,7 +660,7 @@ fn the_answer_to_the_request_in_flight_fills_the_place() {
         &e,
         Accion::Datos {
             ficha,
-            respuesta: respuesta.clone(),
+            respuesta: Arc::new(respuesta.clone()),
         },
         1.0,
     )
@@ -695,7 +695,7 @@ fn a_slow_answer_for_an_earlier_load_arriving_last_is_dropped() {
         &e,
         Accion::Datos {
             ficha: ficha_140,
-            respuesta: con_140.clone(),
+            respuesta: Arc::new(con_140.clone()),
         },
         2.0,
     );
@@ -705,7 +705,7 @@ fn a_slow_answer_for_an_earlier_load_arriving_last_is_dropped() {
         &e,
         Accion::Datos {
             ficha: ficha_120,
-            respuesta: completa(120.0),
+            respuesta: Arc::new(completa(120.0)),
         },
         3.0,
     );
@@ -721,7 +721,7 @@ fn a_stale_answer_arriving_while_the_newer_request_is_in_flight_is_dropped() {
         &e,
         Accion::Datos {
             ficha: ficha_120,
-            respuesta: completa(120.0),
+            respuesta: Arc::new(completa(120.0)),
         },
         2.0,
     );
@@ -736,7 +736,7 @@ fn an_answer_with_nothing_in_flight_or_a_ficha_never_issued_is_dropped() {
         &servido,
         Accion::Datos {
             ficha,
-            respuesta: completa(0.0),
+            respuesta: Arc::new(completa(0.0)),
         },
         2.0,
     );
@@ -744,7 +744,7 @@ fn an_answer_with_nothing_in_flight_or_a_ficha_never_issued_is_dropped() {
         &e,
         Accion::Datos {
             ficha: Ficha(ficha.0.wrapping_add(1)),
-            respuesta: completa(0.0),
+            respuesta: Arc::new(completa(0.0)),
         },
         2.0,
     );

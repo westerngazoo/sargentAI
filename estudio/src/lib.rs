@@ -1,7 +1,15 @@
 //! SPEC-0069 — the Estudio: the 3D figure screen and its reels, drawn from
 //! the exercise library's served range. Pure: no I/O, no physics (R-0069 AC26).
 
+mod accion;
+pub mod camara;
+mod estado;
+pub mod limites;
 mod respuesta;
+pub mod tempo;
+
+pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
+pub use estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 
 pub use respuesta::{
     Articulacion, Descripcion, ErrorRespuesta, Fin, Fotograma, Fuente, GrupoControl,
