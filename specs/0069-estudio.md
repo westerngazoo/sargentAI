@@ -36,7 +36,8 @@ and `mobile/`, with its own `Cargo.lock` and a copy of the backend's
   whole workspace, so motoreel would enter every API image build. The
   Estudio never runs on the server (ADR 0003).
 - **Dependencies of `estudio`:** `motoreel` (default features off),
-  `motoreel-humano`, `ab_glyph` (glyph outlines, §2.10), `serde` +
+  `motoreel-humano`, `garust` at the rev fitAI and motoreel pin (the camera's
+  pose is a garust motor, which motoreel does not re-export; 69-d), `ab_glyph` (glyph outlines, §2.10), `serde` +
   `serde_json` (parsing the served range, §2.3), `thiserror`. motoreel and
   motoreel-humano by git rev, which needs motoreel to depend on garust by
   git rev first (R-0069 OQ-4; slice 69-0, in motoreel's repository).
@@ -213,7 +214,9 @@ frame (the squat's x = 0 is the mid-foot). Then `PoseSagital`:
 - hip, knee and ankle: the served points;
 - trunk angle: from the served hip to the served shoulder;
 - head: aligned with the trunk; foot: flat;
-- arms (the squat): `Agarre` at the served `bar`.
+- arms (the squat): `Agarre` at the served `bar`; with no bar served (a
+  bodyweight squat: the library serves no `bar` point without a load), the
+  arms straight forward (`Rectos`). *Owner's call pending (69-d).*
 
 **Arm exercises** (the curl, the pushdown) need one working arm at the
 served elbow and wrist and the other hanging, and `enciende` must light only
@@ -578,3 +581,6 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   motoreel at `0dfc89c`; the orbit centred on the first frame's hip; the bar
   without plates; the layers' end states; the figure's region from the
   README; AC12 on the typed refusal.
+- 2026-12-03 — at the 69-d build: `garust` joins §2.1's dependencies (one
+  copy, `cargo tree -d` empty); a bodyweight squat's arms reach forward
+  (§2.6), the owner's call pending.
