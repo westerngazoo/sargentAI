@@ -26,8 +26,8 @@ const LUZ: [f64; 3] = [-0.6, 0.6, 0.52];
 const MEDIA_BARRA_M: f64 = 1.1;
 const RADIO_BARRA_M: f64 = 0.016;
 
-/// The figure for `estado` at `t`, in the layers [`grupos::capas_del_cuadro`]
-/// gives: no answer, a rejected one, a frame not served, or a muscle layer
+/// The figure for `estado` at `t`, in the layers [`grupos::capas_de`] gives
+/// for its served frame: no answer, a rejected one, a frame not served, or a muscle layer
 /// without a scale draws nothing.
 ///
 /// # Errors
@@ -37,10 +37,15 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
     let Some(respuesta) = estado.lugar.vigente.as_deref() else {
         return Ok(Vec::new());
     };
-    let (Some(indice), Some(capas)) = (
-        tempo::cuadro_en(estado, t),
-        grupos::capas_del_cuadro(estado, t),
-    ) else {
+    let Some(indice) = tempo::cuadro_en(estado, t) else {
+        return Ok(Vec::new());
+    };
+    let momentos = respuesta
+        .rango
+        .frames
+        .get(indice)
+        .map_or(&[][..], |f| &f.moments);
+    let Some(capas) = grupos::capas_de(estado.capa, &estado.lugar.ejercicio, momentos) else {
         return Ok(Vec::new());
     };
     let rango = &respuesta.rango;

@@ -17,7 +17,7 @@ pub mod tempo;
 mod tokens;
 
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
-pub use cuadro::cuadro;
+pub use cuadro::{capas_del_cuadro, cuadro};
 pub use estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 
 pub use respuesta::{

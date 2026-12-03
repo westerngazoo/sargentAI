@@ -7,7 +7,7 @@
 //! groups wait for `fisico` (S-OQ-3). `grupos::capas` lights the coloured
 //! groups of a served frame at `nivel(moment, escala).paso / 4`, the moment
 //! as served (both legs together, AC15), every other group
-//! `Fondo::SinDato(0.5)`; `grupos::capas_del_cuadro` is the layer a state's
+//! `Fondo::SinDato(0.5)`; `capas_del_cuadro` is the layer a state's
 //! frame draws at an instant, and `cuadro` draws with exactly it (the
 //! wiring: 69-d's fixed `Capas::MUSCULO` gives way to it).
 
@@ -19,9 +19,10 @@ mod comun;
 mod servido;
 
 use estudio::escala::{escala, nivel};
-use estudio::grupos::{capas, capas_del_cuadro, fila, Fila, Motivo, SIN_DATO};
+use estudio::grupos::{capas, fila, Fila, Motivo, SIN_DATO};
 use estudio::{
-    cuadro, tempo, Accion, Articulacion, Capa, Estado, GrupoResistente, Momento, Respuesta,
+    capas_del_cuadro, cuadro, tempo, Accion, Articulacion, Capa, Estado, GrupoResistente, Momento,
+    Respuesta,
 };
 use motoreel_humano::{Capas, Fondo, Grupo};
 use serde_json::Value;
@@ -262,6 +263,12 @@ fn no_group_is_both_coloured_and_uncoloured_anywhere() {
             );
         }
     }
+}
+
+#[test]
+fn no_more_groups_are_coloured_than_a_frame_can_light() {
+    // `Capas::con` fills three slots and drops the rest without a word.
+    assert!(coloreados().len() <= 3, "{:?}", coloreados());
 }
 
 #[test]

@@ -5,10 +5,9 @@
 
 use motoreel_humano::{Capas, Fondo, Grupo};
 
-use crate::escala::{escala, nivel};
-use crate::estado::{Capa, Estado};
+use crate::escala::{escala, nivel, PASOS};
+use crate::estado::Capa;
 use crate::respuesta::{GrupoResistente, Momento};
-use crate::tempo;
 
 /// Why a group the joint loads stays uncoloured; its card says so (69-f2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +20,7 @@ pub enum Motivo {
 
 /// One resisting group's row: the group its moment colours, and the groups
 /// shown uncoloured.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fila {
     /// The one group lit by this joint's moment, if any.
     pub color: Option<Grupo>,
@@ -70,23 +69,22 @@ pub fn capas(momentos: &[Momento], escala: f64) -> Capas {
     momentos
         .iter()
         .fold(base, |c, m| match fila(m.resisting).color {
-            Some(grupo) => c.con(grupo, f64::from(nivel(m.moment, escala).paso) / 4.0),
+            Some(grupo) => c.con(
+                grupo,
+                f64::from(nivel(m.moment, escala).paso) / f64::from(PASOS - 1),
+            ),
             None => c,
         })
 }
 
-/// The layers the frame for `estado` at `t` draws; `None` when no frame is
-/// drawn (no answer, a rejected one, or an exercise without a scale).
+/// The layers a frame of `ejercicio` with `momentos` draws in `capa`; `None`
+/// for the muscle layer of an exercise without a scale (no colour on a
+/// guessed scale).
 #[must_use]
-pub fn capas_del_cuadro(estado: &Estado, t: f64) -> Option<Capas> {
-    let respuesta = estado.lugar.vigente.as_deref()?;
-    let indice = tempo::cuadro_en(estado, t)?;
-    Some(match estado.capa {
+pub fn capas_de(capa: Capa, ejercicio: &str, momentos: &[Momento]) -> Option<Capas> {
+    Some(match capa {
         Capa::Piel => Capas::PIEL,
         Capa::RayosX => Capas::RAYOS,
-        Capa::Musculo => capas(
-            &respuesta.rango.frames.get(indice)?.moments,
-            escala(&estado.lugar.ejercicio)?,
-        ),
+        Capa::Musculo => capas(momentos, escala(ejercicio)?),
     })
 }

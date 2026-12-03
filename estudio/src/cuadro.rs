@@ -3,9 +3,10 @@
 //! figure; the board, the controls and the sheet join in 69-f.
 
 use motoreel::Prim2;
+use motoreel_humano::Capas;
 
-use crate::escena;
 use crate::estado::Estado;
+use crate::{escena, grupos, tempo};
 
 /// The frame for `estado` at `t`, in image units of [`crate::reparto::VISTA`].
 /// A body or pose the figure refuses draws no figure, never the standard body
@@ -14,4 +15,14 @@ use crate::estado::Estado;
 #[must_use]
 pub fn cuadro(estado: &Estado, t: f64) -> Vec<Prim2> {
     escena::figura(estado, t).unwrap_or_default()
+}
+
+/// The layers the frame for `estado` at `t` draws (`grupos::capas_de` of the
+/// served frame `tempo::cuadro_en` gives); `None` when no frame is drawn (no
+/// answer, a rejected one, or a muscle layer without a scale).
+#[must_use]
+pub fn capas_del_cuadro(estado: &Estado, t: f64) -> Option<Capas> {
+    let respuesta = estado.lugar.vigente.as_deref()?;
+    let cuadro = respuesta.rango.frames.get(tempo::cuadro_en(estado, t)?)?;
+    grupos::capas_de(estado.capa, &estado.lugar.ejercicio, &cuadro.moments)
 }

@@ -5,7 +5,7 @@
 /// The colour steps, from `monito-musculo` to `monito-naranja`.
 pub const PASOS: u8 = 5;
 
-/// The exercise's fixed scale, N·m: the least multiple of 50 above the
+/// The exercise's fixed scale, N·m: the least multiple of 50 at least the
 /// largest moment of the bodies the Estudio draws at the screen's largest
 /// load (§2.8); `None` for an exercise the Estudio does not draw yet.
 #[must_use]
