@@ -216,7 +216,7 @@ frame (the squat's x = 0 is the mid-foot). Then `PoseSagital`:
 - head: aligned with the trunk; foot: flat;
 - arms (the squat): `Agarre` at the served `bar`; with no bar served (a
   bodyweight squat: the library serves no `bar` point without a load), the
-  arms straight forward (`Rectos`). *Owner's call pending (69-d).*
+  arms straight forward (`Rectos`). *Accepted by the owner, 2026-12-03.*
 
 **Arm exercises** (the curl, the pushdown) need one working arm at the
 served elbow and wrist and the other hanging, and `enciende` must light only
@@ -234,8 +234,7 @@ the elbow and the wrist within 1e-6 m.
 **"The ends of R-0067's ranges" (AC11), as tested in 69-d:** the library
 accepts lengths of 0.1–1.5 m, mostly outside the figure's 0.5×–2×, so those
 literal ends are AC12's typed refusals. AC11 is tested on the standard body,
-thigh, shank and trunk each ±20 %, and heights 1.40 m and 2.10 m. *Owner's
-call pending (69-d review).*
+thigh, shank and trunk each ±20 %, and heights 1.40 m and 2.10 m. *Accepted by the owner, 2026-12-03.*
 
 ### 2.7 Colour and the two-joint rule
 
@@ -596,3 +595,6 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   owner. garust's rejected alternative: motoreel re-exporting `Motor3` and
   `Pga3`, or an orbit constructor of its own (a motoreel change for one
   call).
+- 2026-12-03 — the owner accepted 69-d's three open calls («acepto las
+  tres»): garust as a direct dependency, a bodyweight squat's arms forward,
+  and AC11's tested bodies.
