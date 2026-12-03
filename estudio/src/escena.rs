@@ -1,6 +1,7 @@
 //! SPEC-0069 §2.10 — one figure's motoreel scene for a state and an instant:
 //! fitted, posed, seen by the orbit camera, in the layer's end state (its
-//! animation is 69-g1's, its colour 69-e's), placed in the figure's region.
+//! animation is 69-g1's), coloured by `grupos` in `Musculo`, placed in the
+//! figure's region.
 //! The composition follows motoreel-humano's contract (its §6): the ink
 //! hulls, one empty edges object, then the figure with the bar.
 
@@ -13,7 +14,7 @@ use motoreel_humano::{contornos, figura_en, Capas, Carne, Ropa, Sagital};
 use crate::ajuste::{ajuste, ErrorFigura};
 use crate::estado::{Capa, Estado};
 use crate::respuesta::Rango;
-use crate::{camara, pose, reparto, tempo, tokens};
+use crate::{camara, grupos, pose, reparto, tempo, tokens};
 
 /// The floor's height on the canvas, px: 20 px above the region's bottom
 /// edge, room for the perspective's near sole and its ink hull.
@@ -25,8 +26,9 @@ const LUZ: [f64; 3] = [-0.6, 0.6, 0.52];
 const MEDIA_BARRA_M: f64 = 1.1;
 const RADIO_BARRA_M: f64 = 0.016;
 
-/// The figure for `estado` at `t`: no answer, a rejected one, or a frame not
-/// served draws nothing.
+/// The figure for `estado` at `t`, in the layers [`grupos::capas_de`] gives
+/// for its served frame: no answer, a rejected one, a frame not served, or a muscle layer
+/// without a scale draws nothing.
 ///
 /// # Errors
 ///
@@ -36,6 +38,14 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
         return Ok(Vec::new());
     };
     let Some(indice) = tempo::cuadro_en(estado, t) else {
+        return Ok(Vec::new());
+    };
+    let momentos = respuesta
+        .rango
+        .frames
+        .get(indice)
+        .map_or(&[][..], |f| &f.moments);
+    let Some(capas) = grupos::capas_de(estado.capa, &estado.lugar.ejercicio, momentos) else {
         return Ok(Vec::new());
     };
     let rango = &respuesta.rango;
@@ -50,7 +60,7 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
     let mut scene = Scene::new(1.0);
     scene.view = reparto::VISTA;
     scene.camera = camara::camara(centro, azimut);
-    for o in objetos(&figura, estado.capa, barra(rango, indice))? {
+    for o in objetos(&figura, estado.capa, capas, barra(rango, indice))? {
         scene.add(o);
     }
     let prims = match estado.capa {
@@ -75,13 +85,13 @@ fn centro(r: &Rango) -> Result<[f64; 3], ErrorFigura> {
         })
 }
 
-/// The scene's objects in the contract's order, the layer in its end state.
-fn objetos(s: &Sagital, capa: Capa, con: Vec<Object>) -> Result<Vec<Object>, ErrorFigura> {
-    let capas = match capa {
-        Capa::Piel => Capas::PIEL,
-        Capa::Musculo => Capas::MUSCULO,
-        Capa::RayosX => Capas::RAYOS,
-    };
+/// The scene's objects in the contract's order, drawn in `capas`.
+fn objetos(
+    s: &Sagital,
+    capa: Capa,
+    capas: Capas,
+    con: Vec<Object>,
+) -> Result<Vec<Object>, ErrorFigura> {
     let (ropa, carne) = (ropa(), carne());
     // The x-ray side has no ink hulls (glass over a hull doubles the edges).
     let mut v = match capa {

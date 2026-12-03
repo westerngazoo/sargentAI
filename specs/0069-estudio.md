@@ -268,8 +268,13 @@ squat: 200 kg; the library itself accepts up to 1000 kg, which would flatten
 every colour into the first step). `escala.rs` holds one scale per exercise
 and one per VS group, in N·m. The scale test (dev-dependency on
 `fitai-core`) computes, for each exercise, the largest `|moment|` over every
-frame for the standard body and for each body length at the ends of its
-range, at the screen's largest load, and asserts the scale is at least that.
+frame and joint for the bodies the Estudio draws (AC11's: the standard body,
+thigh, shank and trunk ±20 %, heights 1.40 m and 2.10 m, and the
+dorsiflexion ±20 %), at the screen's largest load, and asserts the scale is
+the least multiple of 50 N·m at least that: the squat's is 850 N·m (owner,
+2026-12-03). The library's literal length ends (0.1 m, 1.5 m) are bodies the
+figure refuses (AC12) and would flatten the colour; a moment above the scale
+takes the top step and says «fuera de escala» (AC16).
 So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
 200 kg: the test fixes the number, and a person writes it (S-OQ-4).
 
@@ -498,7 +503,10 @@ Each slice is one PR of 100–400 lines, tests first.
   the typed refusal, its text on screen joins with `letras` (69-f). *Tests:* drawn joints
   on the served points for the standard body and the range ends (AC10,
   AC11); a refused length (AC12); equal bytes for equal states (AC3).
-- [ ] **69-e. Colour and scale (pure).** `grupos`, `escala`.
+- [x] **69-e. Colour and scale.** `grupos`, `escala`, and the colour wired
+  to the figure in `Musculo` (owner, 2026-12-03): glúteo and cuádriceps lit
+  by `Capas::con(grupo, paso / 4)` from the served frame's moment (both legs
+  together, fbf's rule), every other group `Fondo::SinDato(0.5)`.
   *Tests:* the table, isquiotibiales and v1's uncoloured groups without
   colour (AC13, AC14); the scale test and «fuera de escala» (AC16).
 - [ ] **69-f1. Letters, tokens, layout.** `letras`, `tokens`, `reparto`.
@@ -598,3 +606,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-03 — the owner accepted 69-d's three open calls («acepto las
   tres»): garust as a direct dependency, a bodyweight squat's arms forward,
   and AC11's tested bodies.
+- 2026-12-03 — the 69-e outline (owner, 2026-12-03): the scale is fixed by
+  the bodies the Estudio draws (850 N·m for the squat), not the library's
+  literal length ends (1150 N·m); the colour joins the figure in 69-e; the
+  knee of both legs colours the cuádriceps as the hip colours the glúteo.
