@@ -231,6 +231,12 @@ AC11's test compares the drawn joints with the translated served points:
 hip, knee, ankle and shoulder to 1e-9 m, the grip within 0.02 m; in 69-k,
 the elbow and the wrist within 1e-6 m.
 
+**"The ends of R-0067's ranges" (AC11), as tested in 69-d:** the library
+accepts lengths of 0.1–1.5 m, mostly outside the figure's 0.5×–2×, so those
+literal ends are AC12's typed refusals. AC11 is tested on the standard body,
+thigh, shank and trunk each ±20 %, and heights 1.40 m and 2.10 m. *Owner's
+call pending (69-d review).*
+
 ### 2.7 Colour and the two-joint rule
 
 Each served `JointMoment` has a resisting group, from its sign. `grupos.rs`
@@ -584,3 +590,9 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-03 — at the 69-d build: `garust` joins §2.1's dependencies (one
   copy, `cargo tree -d` empty); a bodyweight squat's arms reach forward
   (§2.6), the owner's call pending.
+- 2026-12-03 — the 69-d review: every served length must be finite and
+  positive by its own key, and the trunk longer than `dz` (a square root
+  would hide a sign); AC11's bodies are written out in §2.6, pending the
+  owner. garust's rejected alternative: motoreel re-exporting `Motor3` and
+  `Pga3`, or an orbit constructor of its own (a motoreel change for one
+  call).
