@@ -246,13 +246,18 @@ the groups that stay uncoloured with their card text. v1's table:
 |---|---|---|
 | `HipExtensors` | `Gluteo` | `Isquiotibiales` (cross the hip and the knee) |
 | `KneeExtensors` | `Cuadriceps` | — |
-| `PlantarFlexors` | none in v1 (S-OQ-3: the gastrocnemius crosses the knee) | `Pantorrilla` |
+| `PlantarFlexors` | none in v1 (S-OQ-3: the gastrocnemius crosses the knee) | `Pantorrilla` (pending `fisico`, S-OQ-3) |
 | `SpinalErectors` | none (no such group in the figure) | — |
 | elbow and shoulder groups | none in v1 (S-OQ-3) | `Biceps`, `Triceps`, `Deltoides`, `Dorsal` |
 | the others | none | — |
 
 The cuádriceps card omits the rectus femoris line until `fisico` confirms it
 against its source (R-0069 AC14, rotorf-sico brief §7).
+
+A colour goes by joint, not by the moment's sign: when the opposite group
+holds a joint whose extensor is coloured (the knee's flexors at the top of
+the squat), that extensor is lit at step 0, not drawn without data: the
+joint is computed, and its extensors are asked nothing (owner, 2026-12-03).
 
 Every served moment has a board row with its number, coloured or not. The
 level is `|moment| / escala`, quantized to five flat steps from
@@ -610,3 +615,6 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   the bodies the Estudio draws (850 N·m for the squat), not the library's
   literal length ends (1150 N·m); the colour joins the figure in 69-e; the
   knee of both legs colours the cuádriceps as the hip colours the glúteo.
+- 2026-12-03 — the 69-e review (owner): a flexor-held joint lights its
+  coloured extensor at step 0, not without data; the pantorrilla's reason is
+  «pending `fisico`» (S-OQ-3), not «crosses two joints».
