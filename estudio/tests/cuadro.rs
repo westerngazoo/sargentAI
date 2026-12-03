@@ -24,7 +24,7 @@ use estudio::{cuadro, Accion, Capa, Estado, Respuesta};
 use motoreel::{FrameSink, PpmSink, Prim2, Pt2, Seg, SvgSink};
 use serde_json::Value;
 
-use comun::{a_json, sentadilla};
+use comun::{a_json, sentadilla, sentadilla_a};
 use servido::{abrir, completa, detenida, hacer, rechazada, servir};
 
 /// The instant every frame is drawn at: past every layer's animation.
@@ -332,6 +332,26 @@ fn a_bodyweight_squat_serves_no_bar_and_still_draws_its_figure() {
             let e = servir(&abrir(), respuesta.clone(), 0.0);
             let e = hacer(&e, Accion::Profundidad(k), 0.0);
             assert!(!cuadro(&e, T).is_empty(), "{que} at k = {k}: a figure");
+        }
+    }
+}
+
+#[test]
+fn the_tallest_body_tested_still_fits_the_figure_s_region() {
+    let (descripcion, rango) = sentadilla_a(2.10, 100.0);
+    let alta = Respuesta::de_json(&a_json(&descripcion), &a_json(&rango))
+        .expect("the core's squat parses");
+    for k in [0.0, 1.0] {
+        let e = servir(&abrir(), alta.clone(), 0.0);
+        let e = hacer(&e, Accion::Profundidad(k), 0.0);
+        let prims = cuadro(&e, T);
+        assert!(!prims.is_empty(), "2.10 m, k {k}: a figure");
+        for p in puntos(&prims) {
+            let (x, y) = px(p);
+            assert!(
+                (FIGURA_X.0..=FIGURA_X.1).contains(&x) && (FIGURA_Y.0..=FIGURA_Y.1).contains(&y),
+                "2.10 m, k {k}: ({x}, {y}) px is outside the region"
+            );
         }
     }
 }

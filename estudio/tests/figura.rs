@@ -23,7 +23,7 @@ use estudio::{Rango, Respuesta};
 use motoreel_humano::{Ajuste, Lado, Sagital};
 use serde_json::Value;
 
-use comun::{a_json, sentadilla, sentadilla_rechazada};
+use comun::{a_json, sentadilla, sentadilla_a, sentadilla_rechazada};
 
 /// The bar on the squat: a loaded squat serves a `bar` point to grip.
 const CARGA_KG: f64 = 100.0;
@@ -406,6 +406,75 @@ fn a_length_motoreel_refuses_is_a_refusal_naming_fitai_s_key() {
 }
 
 #[test]
+fn a_served_length_that_is_not_positive_is_refused_by_its_own_key() {
+    for clave in LARGOS {
+        for valor in [0.0, -0.4] {
+            let r = mutada(|r| entrada(r, clave)["value"] = valor.into()).rango;
+            assert_eq!(
+                ajuste(&r),
+                Err(ErrorFigura::Medida {
+                    campo: clave.to_owned()
+                }),
+                "{clave} = {valor}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_negative_trunk_is_refused_even_when_the_sums_still_fit() {
+    // Long legs keep the shoulder's height within the figure's range, and a
+    // square root would turn −0.4 into a trunk the figure accepts.
+    let r = mutada(|r| {
+        for (clave, valor) in [
+            ("thigh", 0.8),
+            ("shank", 0.85),
+            ("ankle_height", 0.1),
+            ("trunk", -0.4),
+        ] {
+            entrada(r, clave)["value"] = valor.into();
+        }
+    })
+    .rango;
+    assert_eq!(
+        ajuste(&r),
+        Err(ErrorFigura::Medida {
+            campo: "trunk".to_owned()
+        })
+    );
+}
+
+#[test]
+fn the_drawn_joints_lie_on_the_served_points_at_the_height_extremes() {
+    for altura in [1.40, 2.10] {
+        let (descripcion, servido) = sentadilla_a(altura, CARGA_KG);
+        let rango = Respuesta::de_json(&a_json(&descripcion), &a_json(&servido))
+            .expect("the core's squat parses")
+            .rango;
+        let que = format!("{altura} m");
+        let fit = ajustado(&rango, &que);
+        for cuadro in 0..rango.frames.len() {
+            let figura = posado(&rango, &fit, cuadro, false, &que);
+            for (seg, nombre) in [
+                ("thigh_l", "hip"),
+                ("shin_l", "knee"),
+                ("foot_l", "ankle"),
+                ("upper_arm_l", "shoulder"),
+            ] {
+                let junta = figura.articulacion(seg).expect("the rig has the segment");
+                let (adelante, arriba) = punto(&rango, cuadro, nombre);
+                assert!(
+                    (junta[2] - adelante).abs() <= JUNTA_M && (junta[1] - arriba).abs() <= JUNTA_M,
+                    "{que}, frame {cuadro}: {nombre} drawn at ({}, {}), served ({adelante}, {arriba})",
+                    junta[2],
+                    junta[1]
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn a_derived_length_motoreel_refuses_is_a_refusal_naming_motoreel_s_field() {
     let e = respuesta(&[]).rango;
     let l = |k| largo(&e, k);
@@ -500,9 +569,20 @@ fn a_frame_without_a_bar_poses_with_the_arms_forward() {
     .rango;
     let a = ajustado(&r, "standard");
     for i in [0, r.frames.len() - 1] {
+        let s = posado(&r, &a, i, false, "no bar");
+        let hombro = s.articulacion("upper_arm_l").expect("the shoulder");
+        let mano = s.agarre(Lado::Izquierdo);
         assert!(
-            posada(&r, &a, i, false).is_ok(),
-            "frame {i} poses without a bar"
+            mano[2] > hombro[2] + 0.3,
+            "frame {i}: the hand ({}) reaches forward of the shoulder ({})",
+            mano[2],
+            hombro[2]
+        );
+        assert!(
+            (mano[1] - hombro[1]).abs() < 0.15,
+            "frame {i}: the hand ({}) at the shoulder's height ({})",
+            mano[1],
+            hombro[1]
         );
     }
 }
@@ -550,8 +630,8 @@ fn a_pose_motoreel_refuses_is_a_pose_refusal() {
     .rango;
     let a = ajustado(&r, "standard");
     match posada(&r, &a, 0, false) {
-        Err(ErrorFigura::Pose { detalle }) => {
-            assert!(!detalle.is_empty(), "the refusal says why");
+        Err(ErrorFigura::Pose(motivo)) => {
+            assert!(!motivo.to_string().is_empty(), "the refusal says why");
         }
         Err(otro) => panic!("a pose refusal, got {otro:?}"),
         Ok(_) => panic!("a knee on the hip must be refused"),
