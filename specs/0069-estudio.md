@@ -503,7 +503,7 @@ Each slice is one PR of 100–400 lines, tests first.
   the typed refusal, its text on screen joins with `letras` (69-f). *Tests:* drawn joints
   on the served points for the standard body and the range ends (AC10,
   AC11); a refused length (AC12); equal bytes for equal states (AC3).
-- [ ] **69-e. Colour and scale.** `grupos`, `escala`, and the colour wired
+- [x] **69-e. Colour and scale.** `grupos`, `escala`, and the colour wired
   to the figure in `Musculo` (owner, 2026-12-03): glúteo and cuádriceps lit
   by `Capas::con(grupo, paso / 4)` from the served frame's moment (both legs
   together, fbf's rule), every other group `Fondo::SinDato(0.5)`.
