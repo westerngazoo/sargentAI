@@ -140,7 +140,11 @@ fn valor(nombre: &str) -> Rgb {
 
 #[test]
 fn every_token_is_a_solid_palette_token_with_its_value() {
-    assert!(!TODOS.is_empty());
+    assert_eq!(
+        TODOS.len(),
+        PALETA.len(),
+        "every solid token of the palette, no fewer"
+    );
     for (nombre, color) in TODOS {
         let Some((_, esperado)) = PALETA.iter().find(|(n, _)| n == nombre) else {
             panic!("«{nombre}» is not a solid token of palette.toml");
