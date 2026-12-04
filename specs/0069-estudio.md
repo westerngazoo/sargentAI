@@ -286,7 +286,8 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
 
 ### 2.9 Provenance and work
 
-- Every number is drawn with «calculado» or what was measured. The
+- Every number is drawn with «calculado con un modelo de cuerpos rígidos»
+  (R-0069 AC17; a short «calculado» on a tight line) or what was measured. The
   «Cómo se calcula» sheet is assembled from the `Respuesta`: one sentence per
   served `Assumption` (an exhaustive `match`, so a new variant does not
   compile without its text), each body length with its source (medido,
@@ -627,3 +628,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-03 — the 69-f1 outline (owner, 2026-12-03): the fonts copied from
   rotorf-sico, their OFL licences downloaded from upstream, and the pt map
   offset by the 44 pt status bar.
+- 2026-12-03 — §2.9: the provenance label is «calculado con un modelo de
+  cuerpos rígidos» (owner; R-0069 AC17 reworded).
