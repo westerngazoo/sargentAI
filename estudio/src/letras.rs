@@ -59,50 +59,59 @@ fn fuente(cara: Cara) -> &'static FontRef<'static> {
     }
 }
 
+/// The face's units per em.
+fn upem(f: &FontRef<'_>) -> f64 {
+    f64::from(
+        f.units_per_em()
+            .unwrap_or_else(|| unreachable!("the embedded fonts declare their units per em")),
+    )
+}
+
 /// Image units per font unit at `pt`.
-fn escala(f: &FontRef<'_>, pt: f64) -> f64 {
-    let em = reparto::tam_px(pt) / reparto::ESCALA;
-    em / f64::from(f.units_per_em().unwrap_or(1000.0))
+fn por_unidad(f: &FontRef<'_>, pt: f64) -> f64 {
+    reparto::tam_px(pt) / reparto::ESCALA / upem(f)
 }
 
 /// The glyphs of `s` and the pen's x before each, plus the total advance,
-/// font units.
+/// font units. No kerning: these faces keep theirs in GPOS, which `ab_glyph`
+/// does not read (SPEC-0069 §2.10).
 fn colocar(f: &FontRef<'_>, s: &str) -> (Vec<(char, GlyphId, f64)>, f64) {
-    let upem = f64::from(f.units_per_em().unwrap_or(1000.0));
-    let ids: Vec<(char, GlyphId)> = s.chars().map(|c| (c, f.glyph_id(c))).collect();
     let mut pluma = 0.0;
-    let mut v = Vec::with_capacity(ids.len());
-    for (k, &(c, id)) in ids.iter().enumerate() {
-        v.push((c, id, pluma));
-        let avance = if id.0 == 0 && c.is_whitespace() {
-            ESPACIO_SIN_GLIFO_EM * upem
-        } else {
-            f64::from(f.h_advance_unscaled(id))
-        };
-        let kern = ids
-            .get(k + 1)
-            .map_or(0.0, |&(_, n)| f64::from(f.kern_unscaled(id, n)));
-        pluma += avance + kern;
-    }
-    (v, pluma)
+    let glifos = s
+        .chars()
+        .map(|c| {
+            let id = f.glyph_id(c);
+            let antes = pluma;
+            pluma += if id.0 == 0 && c.is_whitespace() {
+                ESPACIO_SIN_GLIFO_EM * upem(f)
+            } else {
+                f64::from(f.h_advance_unscaled(id))
+            };
+            (c, id, antes)
+        })
+        .collect();
+    (glifos, pluma)
 }
 
-/// The advance width of `s` at `pt`, image units. Kerning is the font's
-/// `kern` table's, which these three faces lack (theirs is GPOS, which
-/// `ab_glyph` does not read): in practice, none.
+/// The advance width of `s` at `pt`, image units, without kerning. A
+/// whitespace the face has no glyph for (U+202F, a tab) advances a sixth of
+/// the em.
 #[must_use]
 pub fn ancho(s: &str, cara: Cara, pt: f64) -> f64 {
     let f = fuente(cara);
-    colocar(f, s).1 * escala(f, pt)
+    colocar(f, s).1 * por_unidad(f, pt)
 }
 
 /// `s` as filled glyph outlines: `pt` phone points of em, the baseline at
 /// `en` (image units, y up), aligned on `en` by `alinea`, in `color`. One
-/// path per glyph with an outline; a space draws nothing.
+/// path per glyph with an outline; a space draws nothing, and so does a
+/// whitespace the face lacks (U+202F, a tab, a newline: no line breaking).
+/// A character that is not whitespace and that the face lacks draws the
+/// face's `.notdef` box: the screen's strings are checked to have glyphs.
 #[must_use]
 pub fn texto(s: &str, cara: Cara, pt: f64, en: Pt2, alinea: Align, color: Rgb) -> Vec<Prim2> {
     let f = fuente(cara);
-    let k = escala(f, pt);
+    let k = por_unidad(f, pt);
     let (glifos, total) = colocar(f, s);
     let x0 = en.x
         - match alinea {
@@ -161,7 +170,7 @@ fn contornos(
                 hasta,
             ),
         };
-        if fin != Some(inicio) || subpaths.is_empty() {
+        if fin != Some(inicio) {
             subpaths.push(Subpath {
                 start: al_lienzo(inicio),
                 segs: Vec::new(),

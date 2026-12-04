@@ -114,3 +114,72 @@ pub const TODOS: &[(&str, Rgb)] = &[
     ("monito-musculo-luz", rgb(236, 140, 132)),
     ("monito-musculo-sombra", rgb(130, 44, 52)),
 ];
+
+#[cfg(test)]
+mod tests {
+    // Tests fail by panicking.
+    #![allow(clippy::panic)]
+
+    use super::*;
+
+    /// The token `nombre` in [`TODOS`].
+    fn token(nombre: &str) -> Rgb {
+        TODOS
+            .iter()
+            .find(|(n, _)| *n == nombre)
+            .map_or_else(|| panic!("«{nombre}» is a palette token"), |&(_, c)| c)
+    }
+
+    fn rampa(nombres: [&str; 3]) -> [Rgb; 3] {
+        nombres.map(token)
+    }
+
+    /// The figure's colours are the palette's tokens they name, so the drift
+    /// test on `TODOS` covers them too.
+    #[test]
+    fn the_figure_s_colours_are_the_tokens_they_name() {
+        assert_eq!(
+            PIEL,
+            rampa(["monito-azul-sombra", "monito-azul", "monito-azul-luz"])
+        );
+        assert_eq!(
+            SHORT,
+            rampa(["monito-short-sombra", "monito-short", "monito-short-luz"])
+        );
+        assert_eq!(
+            TENIS,
+            rampa(["monito-tenis-sombra", "monito-blanco", "monito-tenis-luz"])
+        );
+        assert_eq!(TINTA, token("monito-tinta"));
+        assert_eq!(
+            HUESO_RAYOS,
+            rampa(["monito-azul-luz", "monito-hielo", "monito-blanco"])
+        );
+        assert_eq!(
+            MUSCULO,
+            rampa([
+                "monito-musculo-sombra",
+                "monito-musculo",
+                "monito-musculo-luz"
+            ])
+        );
+        assert_eq!(SOMBRA, token("monito-musculo-sombra"));
+        assert_eq!(
+            CARGA,
+            rampa(["toy-naranja-2", "monito-naranja", "monito-calido"])
+        );
+        assert_eq!(
+            HUESO,
+            rampa(["monito-manga", "monito-tenis-sombra", "monito-manga-luz"])
+        );
+        assert_eq!(
+            MANGA,
+            rampa(["monito-manga", "monito-manga", "monito-manga-luz"])
+        );
+        assert_eq!(
+            ACERO,
+            rampa(["monito-manga", "steel-dim", "monito-manga-luz"])
+        );
+        assert_eq!(VIDRIO, token("monito-azul-sombra"));
+    }
+}
