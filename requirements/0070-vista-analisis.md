@@ -1,6 +1,7 @@
 # R-0070 — The Análisis view: the forces behind the colour, as a machine-vision HUD
 
-- **Status:** Draft
+- **Status:** Accepted (owner, 2026-12-04, with §5's proposals and the
+  scan's look amended: red only while it plays, then the metrics in green)
 - **Milestone:** M6 (the lift model, shown to the lifter)
 - **Owner:** see [`project-specifics.md`](../project-specifics.md)
 - **Created:** 2026-12-04
@@ -10,18 +11,20 @@
 - **Realized by:** SPEC-0070 (to be written)
 - **QA:** `qa` agent run scoped to this requirement
 
-> **Draft.** Prompted by the owner's reaction to a scratch test reel
-> (2026-12-04, «esta genial me encanta… podría ser nuestro filtro al cambiar
-> de vista»). Nothing here is built; the test reel was drawn outside the crate.
+> **Accepted** (owner, 2026-12-04). Prompted by the owner's reaction to a
+> scratch test reel («esta genial me encanta… podría ser nuestro filtro al
+> cambiar de vista»). Nothing here is built; the test reel was drawn outside
+> the crate.
 
 ## 1. Statement
 
 The Estudio gets a fourth view beside Piel, Músculo and RayosX: **Análisis**.
-Choosing it plays a scan across the figure, then shows the figure in the
-Músculo layer, coloured by R-0069's rule, under a heads-up display in the
-style of a machine's targeting vision: a red wash and scanlines, targeting
-brackets on the joints that carry the colour, and the mechanics drawn on the
-figure.
+Choosing it plays a scan in the style of a machine's targeting vision (a red
+wash, scanlines, a scan line down the figure); when the change of view ends
+the red leaves, and the figure stays in the Músculo layer's own look,
+coloured by R-0069's rule, with the mechanics drawn on it in green, in the
+manner of a terminal's green text: targeting brackets on the joints that
+carry the colour, the vectors and the panel.
 
 The display shows what the moment at a joint is made of, from served numbers
 only:
@@ -59,15 +62,20 @@ Reel mode draws the same view, so a reel can be recorded in Análisis.
 - **AC1. A fourth view.** `Análisis` is chosen like a layer, from the same
   control, and is part of the state (R-0069 AC1). The figure is drawn in the
   Músculo layer with R-0069's colour and scale (its AC13–AC16).
-- **AC2. The scan.** Entering Análisis plays a scan line down the figure's
-  region over a fixed duration *(OQ-2)* before the mechanics appear; leaving
-  it plays nothing. The camera holds while it plays, as it holds while the
-  skin opens (R-0069 AC7). Frames are deterministic (R-0069 AC3).
-- **AC3. The look.** A red wash behind the figure, scanlines over the frame,
-  the frame's corner marks, targeting brackets on each coloured joint, text in
-  the mono face. Only solid palette tokens (R-0069 AC21); read text at least
-  16 pt and labels at least 14.5 pt; read text meets WCAG AA contrast (4.5:1)
-  on its background. No film's name, logo or character appears.
+- **AC2. The scan.** Entering Análisis plays, over 0.8 s, a red wash behind
+  the figure, scanlines over the frame and a scan line down the figure's
+  region; then the red and the scanlines leave and the mechanics appear.
+  Leaving Análisis plays nothing. The camera holds while the scan plays, as
+  it holds while the skin opens (R-0069 AC7); there is no automatic turn.
+  Frames are deterministic (R-0069 AC3).
+- **AC3. The look after the scan.** The figure in the Músculo layer's own
+  look (no wash, no scanlines); the vectors, lever arms, targeting brackets,
+  panel and legend in green, in the mono face, with the frame's corner marks.
+  Only solid palette tokens (R-0069 AC21): the scan's red is `red-hot`, the
+  metrics' green `toy-verde` unless `designer` adds a token for it (OQ-3);
+  read text at least 16 pt and labels at least 14.5 pt; read text meets WCAG
+  AA contrast (4.5:1) on its background. No film's name, logo or character
+  appears.
 
 ### The mechanics drawn
 
@@ -124,29 +132,43 @@ Reel mode draws the same view, so a reel can be recorded in Análisis.
   from served points and settings (`F = m·g`, `d` from the served
   coordinates): no backend change, but a computation in the crate.
   *Proposal: (a), a small backend slice like R-0069's 69-a.*
+  *Answered 2026-12-04 (owner): the proposal.*
 - **OQ-2. The scan's duration and the camera.** The test reel used 2.6 s with
   a turn to profile. *Proposal: 0.8 s, camera held, no automatic turn; the
   reel script turns the camera when it wants.*
+  *Answered 2026-12-04 (owner): the proposal, and the red is the scan's
+  only: when the change of view ends the figure returns to the Músculo look
+  and the metrics stay on screen in green (AC2, AC3).*
 - **OQ-3. The look's ownership.** The red machine vision departs from fbf's
   navy toy palette. *Proposal: a `designer` review in rotorf-sico of the test
   reel's frames before SPEC-0070; tokens `red`, `red-hot`, `monito-blanco`.*
+  *Answered 2026-12-04 (owner): the proposal; the metrics' green is
+  `toy-verde` unless that review adds a green token.*
 - **OQ-4. Scanlines in the app.** About 320 lines per frame. *Proposal: one
   path of many subpaths in the app and in reels alike (one primitive).*
+  *Answered 2026-12-04 (owner): the proposal; scanlines show during the
+  scan only (AC2).*
 - **OQ-5. Non-vertical loads.** The pushdown's and the pulldown's cable pull
   along the cable. *Proposal: the library serves the cable's direction with
   its range; until then, those exercises show no vector and say so (AC4).*
+  *Answered 2026-12-04 (owner): the proposal.*
 - **OQ-6. The view's name.** «Análisis», or «Visión», «Fuerzas»?
   *Proposal: «Análisis».*
+  *Answered 2026-12-04 (owner): the proposal.*
 - **OQ-7. The board in Análisis.** Does the HUD panel replace R-0069's board
   rows in this view, or sit beside them? *Proposal: it replaces them in
   Análisis (same rows, the HUD's style and the two extra numbers).*
+  *Answered 2026-12-04 (owner): the proposal.*
 
 ## 6. Decision log
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
 | 2026-12-04 | A new requirement, not an amendment of R-0069. | Owner, 2026-12-04 («dale» to the proposal): R-0069 is Accepted and large; this view depends on it and adds its own open questions. |
+| 2026-12-04 | Accepted with every open question's proposal; the red is the scan's only, then the figure in the Músculo look and the metrics in green. | Owner, 2026-12-04: «acepto tus propuestas para R-0070, para el escaneo cuando termina de cambiar de toma que regrese al filtro sin rojo y digamos musculatura y se quedan las métricas en pantalla pero en verde matrix». |
 
 ## Changelog
 
 - 2026-12-04 — created (Draft).
+- 2026-12-04 — accepted (owner); AC2 and AC3 amended: the red only while the
+  scan plays, the metrics in green after it.
