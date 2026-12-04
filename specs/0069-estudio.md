@@ -485,6 +485,10 @@ pub fn cuadro(estado: &Estado, t: f64) -> Vec<Prim2> { /* escena + tablero + con
   its app-only band (600–810 pt) falls at 1540–2121 px, past the 1920 px
   reel canvas of AC21. Does the app draw on a taller canvas (≈2215 px for
   844 pt) than the reel, or fit its app-only band within 1920 px?
+  *Answered 2026-12-04 (owner): the taller canvas. The app draws on
+  1080 × 2215 px, the reel on 1080 × 1920; above 1460 px both are the same
+  geometry (AC22), and the app-only band lies below, where the reel draws
+  nothing.*
 
 ## 6. Slices and acceptance criteria
 
@@ -535,11 +539,21 @@ Each slice is one PR of 100–400 lines, tests first.
   *Tests:* equal outlines for equal strings; sizes ≥ 16 pt and 14.5 pt,
   buttons 44 pt, U+202F between number and unit, only solid tokens (AC21);
   the fonts' licences present.
-- [ ] **69-f2. Board, card, sheet.** `tablero`, `tarjeta`, `hoja`, `textos`.
-  *Tests:* the header and the
-  «no es activación» pill that stays in `Musculo` (AC13); leg rows say both
-  legs (AC15); every assumption has its sentence (AC17); work only when
-  served (AC19); no clinical word in any string (AC20).
+- [ ] **69-f2a. Texts, board, the app's canvas.** `textos`, `tablero`, and
+  `reparto`'s two canvases (S-OQ-6). The board is data first (its pieces:
+  texts and step bars, in canvas px), then drawn. Its rows: hip and knee,
+  each with its number and its five-step bar; under them one compact line
+  with every other served moment, uncoloured (owner, 2026-12-04: §2.7's
+  "every served moment" within the README's two rows). *Tests:* the header
+  and the «no es activación» pill that stays in `Musculo` (AC13); leg rows
+  say both legs (AC15); work only when served, in the app only (AC19); no
+  clinical word in any string (AC20); every piece in its band, nothing of
+  the app at or below 1460 px in reel mode (AC22).
+- [ ] **69-f2b. Card and sheet.** `tarjeta` (the touched group's card,
+  wired to touch in 69-g2) and `hoja` («Cómo se calcula», one sentence per
+  served assumption, an exhaustive `match`; the reel's caption). *Tests:*
+  every assumption has its sentence (AC17); the card's texts (AC14); no
+  clinical word (AC20). The sentences need the owner's or `fisico`'s OK.
 - [ ] **69-g1. Camera and layers.** *Tests:* the blink strip (AC6, AC8);
   the pelvis order at 35°, 55°, 125° (AC9); the animation instants and the
   held camera (AC7).
@@ -640,3 +654,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   offset by the 44 pt status bar.
 - 2026-12-03 — §2.9: the provenance label is «calculado con un modelo de
   cuerpos rígidos» (owner; R-0069 AC17 reworded).
+- 2026-12-04 — S-OQ-6 answered (the app's taller canvas); 69-f2 split into
+  69-f2a and 69-f2b, the board's rows decided (owner, 2026-12-04).
