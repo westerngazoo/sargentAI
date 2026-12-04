@@ -543,8 +543,10 @@ Each slice is one PR of 100–400 lines, tests first.
   `reparto`'s two canvases (S-OQ-6). The board is data first (its pieces:
   texts and step bars, in canvas px), then drawn. Its rows: hip and knee,
   each with its number and its five-step bar; under them one compact line
-  with every other served moment, uncoloured (owner, 2026-12-04: §2.7's
-  "every served moment" within the README's two rows). *Tests:* the header
+  with every other served moment, uncoloured, in the app only: it does not
+  fit above 1460 px, so it lies at the top of the app-only band
+  (`reparto::SIN_COLOR`), and in a reel those moments are in the sheet and
+  the caption (69-f2b) (owner, 2026-12-04, option b). *Tests:* the header
   and the «no es activación» pill that stays in `Musculo` (AC13); leg rows
   say both legs (AC15); work only when served, in the app only (AC19); no
   clinical word in any string (AC20); every piece in its band, nothing of
@@ -656,3 +658,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   cuerpos rígidos» (owner; R-0069 AC17 reworded).
 - 2026-12-04 — S-OQ-6 answered (the app's taller canvas); 69-f2 split into
   69-f2a and 69-f2b, the board's rows decided (owner, 2026-12-04).
+- 2026-12-04 — the board's compact line is app-only, at the top of the
+  app-only band (owner, option b): it does not fit above 1460 px.
