@@ -15,7 +15,8 @@ serde_json = "1"
 thiserror = "2"
 # Text as glyph outlines (SPEC-0069 §2.10), the ab_glyph motoreel-typeset
 # and rotorf-sico's rf-marca use; motoreel-typeset itself only rasterizes.
-ab_glyph = "0.2"
+# Static instances only: no variable-font features.
+ab_glyph = { version = "0.2", default-features = false, features = ["std"] }
 # The figure and its render (SPEC-0069 §2.1, §2.6): by git rev, motoreel's
 # main after R-0024, so garust resolves once (fitAI pins the same rev).
 # Default features off: the crate draws text as outlines itself (§2.10).
