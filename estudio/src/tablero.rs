@@ -8,9 +8,9 @@
 use motoreel::path::{Seg, Subpath};
 use motoreel::{Align, Fill, Paint, Prim2, Rgb, Style};
 
-use crate::escala::{self, nivel, PASOS};
+use crate::escala::{self, fraccion, nivel, PASOS};
 use crate::estado::{Capa, Estado, Modo};
-use crate::letras::{self, con_unidad, Cara};
+use crate::letras::{self, con_unidad, miles, Cara};
 use crate::reparto::{
     self, Franja, ENCABEZADO_PT, ETIQUETA_PT, FILA_CADERA, FILA_RODILLA, LECTURA_PT, LIENZO,
     SIN_COLOR, TABLERO_PT,
@@ -46,11 +46,18 @@ pub enum Pieza {
         y_px: f64,
         /// The lit step, `0..PASOS` (`escala::nivel`).
         paso: u8,
-        /// The moment is above the scale (AC16).
+        /// The moment is above the scale (AC16). Drawn as the top step, the
+        /// row's «fuera de escala» text marks it; the flag stays in the data
+        /// for the host's hit-testing and for the reel's compact card (69-h).
         fuera_de_escala: bool,
     },
 }
 
+/// The board's rows: the leg joints, each in its band.
+const FILAS: [(Articulacion, Franja); 2] = [
+    (Articulacion::Hip, FILA_CADERA),
+    (Articulacion::Knee, FILA_RODILLA),
+];
 /// The board's left and right margins, px.
 const MARGEN_PX: f64 = 60.0;
 /// Below a row's top: the label's and the number's baseline, pt.
@@ -68,6 +75,9 @@ const LEYENDA_PT: f64 = 565.0;
 const TRABAJO_PT: f64 = 640.0;
 /// The work's number, pt below the work line.
 const TRABAJO_CIFRA_PT: f64 = 664.0;
+/// The compact line's baseline, pt above its band's foot: room for its
+/// descenders.
+const SIN_COLOR_SOBRE_PIE_PT: f64 = 2.0;
 /// The row numbers' size, pt.
 const CIFRA_PT: f64 = 20.0;
 /// A swatch's width and the gap after it, px.
@@ -92,10 +102,7 @@ pub fn piezas(estado: &Estado, t: f64) -> Vec<Pieza> {
         return Vec::new();
     };
     let mut ps = vec![encabezado(estado.capa), pastilla(estado.capa)];
-    for (art, franja) in [
-        (Articulacion::Hip, FILA_CADERA),
-        (Articulacion::Knee, FILA_RODILLA),
-    ] {
+    for (art, franja) in FILAS {
         if let Some(m) = cuadro.moments.iter().find(|m| m.joint == art) {
             ps.extend(fila(m, estado.capa, franja, escala_nm));
         }
@@ -138,8 +145,9 @@ pub fn dibujar(piezas: &[Pieza]) -> Vec<Prim2> {
         .collect()
 }
 
-/// A text piece, its baseline at `y_pt` phone pt.
-fn texto(
+/// A text piece, anchored at `x_px` canvas px, its baseline at `y_pt` phone
+/// pt (the README's unit for heights).
+fn linea(
     texto: String,
     (cara, pt): (Cara, f64),
     x_px: f64,
@@ -164,7 +172,7 @@ fn encabezado(capa: Capa) -> Pieza {
         Capa::Musculo => textos::ENCABEZADO_COLOR,
         Capa::Piel | Capa::RayosX => textos::ENCABEZADO,
     };
-    texto(
+    linea(
         s.to_owned(),
         (Cara::Mono, TABLERO_PT),
         MARGEN_PX,
@@ -181,7 +189,7 @@ fn pastilla(capa: Capa) -> Pieza {
         Capa::Musculo => textos::PASTILLA_COLOR,
         Capa::Piel | Capa::RayosX => textos::PASTILLA,
     };
-    texto(
+    linea(
         s.to_owned(),
         (Cara::Saira, LECTURA_PT),
         LIENZO.0 / 2.0,
@@ -191,9 +199,12 @@ fn pastilla(capa: Capa) -> Pieza {
     )
 }
 
-/// `nm`'s size, rounded, with its unit: the board never signs a moment.
+/// `nm`'s size, rounded, its digit groups split, with its unit: the board
+/// never signs a moment. `nm` is served, so finite (served JSON has no NaN).
 fn cifra(nm: f64, unidad: &str) -> String {
-    con_unidad(&format!("{:.0}", nm.abs().round()), unidad)
+    // A served moment or work is finite and far below u64::MAX.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    con_unidad(&miles(nm.abs().round() as u64), unidad)
 }
 
 /// A leg row in `franja`: its label (both legs, AC15), its number, its bar,
@@ -202,7 +213,7 @@ fn fila(m: &Momento, capa: Capa, franja: Franja, escala_nm: f64) -> Vec<Pieza> {
     let n = nivel(m.moment, escala_nm);
     let base = franja.desde_pt + FILA_TEXTO_PT;
     let mut ps = vec![
-        texto(
+        linea(
             textos::fila(m.joint, capa),
             (Cara::SairaCondensada, LECTURA_PT),
             MARGEN_PX,
@@ -210,7 +221,7 @@ fn fila(m: &Momento, capa: Capa, franja: Franja, escala_nm: f64) -> Vec<Pieza> {
             Align::Left,
             tokens::TEXTO,
         ),
-        texto(
+        linea(
             cifra(m.moment, "N·m"),
             (Cara::Mono, CIFRA_PT),
             LIENZO.0 - MARGEN_PX,
@@ -226,7 +237,7 @@ fn fila(m: &Momento, capa: Capa, franja: Franja, escala_nm: f64) -> Vec<Pieza> {
         },
     ];
     if n.fuera_de_escala {
-        ps.push(texto(
+        ps.push(linea(
             textos::FUERA_DE_ESCALA.to_owned(),
             (Cara::Saira, ETIQUETA_PT),
             LIENZO.0 - MARGEN_PX,
@@ -241,7 +252,7 @@ fn fila(m: &Momento, capa: Capa, franja: Franja, escala_nm: f64) -> Vec<Pieza> {
 /// The legend: the scale and the provenance label (AC17), one centred
 /// line: as two pieces they do not fit between the margins.
 fn leyenda(escala_nm: f64) -> Pieza {
-    texto(
+    linea(
         format!("{} · {}", textos::escala(escala_nm), textos::PROCEDENCIA),
         (Cara::Saira, ETIQUETA_PT),
         LIENZO.0 / 2.0,
@@ -256,15 +267,15 @@ fn leyenda(escala_nm: f64) -> Pieza {
 fn sin_color(momentos: &[Momento]) -> Option<Pieza> {
     let otros: Vec<String> = momentos
         .iter()
-        .filter(|m| !matches!(m.joint, Articulacion::Hip | Articulacion::Knee))
+        .filter(|m| FILAS.iter().all(|&(art, _)| art != m.joint))
         .map(|m| format!("{} {}", textos::corto(m.joint), cifra(m.moment, "N·m")))
         .collect();
     (!otros.is_empty()).then(|| {
-        texto(
+        linea(
             format!("{} · {}", textos::SIN_COLOR, otros.join(" · ")),
             (Cara::Saira, LECTURA_PT),
             MARGEN_PX,
-            SIN_COLOR.hasta_pt - 2.0,
+            SIN_COLOR.hasta_pt - SIN_COLOR_SOBRE_PIE_PT,
             Align::Left,
             tokens::TEXTO_TENUE,
         )
@@ -274,7 +285,7 @@ fn sin_color(momentos: &[Momento]) -> Option<Pieza> {
 /// The app's work line and its served number under it, centred (AC19).
 fn trabajo(work_j: f64) -> [Pieza; 2] {
     [
-        texto(
+        linea(
             textos::TRABAJO.to_owned(),
             (Cara::Saira, LECTURA_PT),
             LIENZO.0 / 2.0,
@@ -282,7 +293,7 @@ fn trabajo(work_j: f64) -> [Pieza; 2] {
             Align::Center,
             tokens::TEXTO,
         ),
-        texto(
+        linea(
             cifra(work_j, "J"),
             (Cara::Mono, CIFRA_PT),
             LIENZO.0 / 2.0,
@@ -296,7 +307,7 @@ fn trabajo(work_j: f64) -> [Pieza; 2] {
 /// The colour of swatch `i` lit: from `monito-musculo` to `monito-naranja`,
 /// as the figure's lit group goes from its muscle to its load colour.
 fn encendida(i: u8) -> Rgb {
-    let k = f64::from(i) / f64::from(PASOS - 1);
+    let k = fraccion(i);
     let (a, b) = (tokens::MUSCULO[1], tokens::CARGA[1]);
     // Each channel lies between two `u8`s, so the rounded mix fits one.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

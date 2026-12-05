@@ -16,6 +16,14 @@ pub fn escala(ejercicio: &str) -> Option<f64> {
     }
 }
 
+/// Step `paso`'s place between the first step and the top one, `0..=1`:
+/// how far a lit group (and its bar's swatch) goes from its muscle colour
+/// toward its load colour.
+#[must_use]
+pub fn fraccion(paso: u8) -> f64 {
+    f64::from(paso.min(PASOS - 1)) / f64::from(PASOS - 1)
+}
+
 /// A moment's place on a scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Nivel {

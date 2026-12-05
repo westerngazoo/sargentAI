@@ -4,7 +4,7 @@
 //! ones, so the scan for clinical words (AC20) covers every one.
 
 use crate::estado::Capa;
-use crate::letras::con_unidad;
+use crate::letras::{con_unidad, miles};
 use crate::respuesta::Articulacion;
 
 /// The board's header while the figure carries colour (R-0069 AC13): the
@@ -26,7 +26,10 @@ pub const PROCEDENCIA: &str = "calculado con un modelo de cuerpos rígidos";
 pub const SIN_COLOR: &str = "sin color";
 
 /// A board row's label: the leg joints say both legs (R-0069 AC15), and in
-/// the muscle layer the group the joint colours.
+/// the muscle layer the group the joint colours. v1's board has rows for the
+/// hip and the knee only; the other joints' labels are here because the
+/// match is exhaustive, and the arm's row («EL BRAZO QUE TRABAJA», AC15)
+/// replaces theirs when the arm exercises get a board (69-k).
 #[must_use]
 pub fn fila(art: Articulacion, capa: Capa) -> String {
     let (articulacion, grupo) = match art {
@@ -57,10 +60,16 @@ pub fn corto(art: Articulacion) -> &'static str {
 }
 
 /// The scale's legend, «0–850 N·m»: an en dash for the range, U+202F
-/// before the unit (rotorf-sico `brand/notation.md`).
+/// before the unit and between digit groups (rotorf-sico `brand/notation.md`).
+///
+/// Precondition: `escala_nm` a whole number of N·m, finite and positive (the
+/// constants of [`crate::escala::escala`]).
 #[must_use]
 pub fn escala(escala_nm: f64) -> String {
-    con_unidad(&format!("0\u{2013}{escala_nm:.0}"), "N·m")
+    // A scale is a positive multiple of 50 N·m, far below u64::MAX.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let tope = miles(escala_nm.round() as u64);
+    con_unidad(&format!("0\u{2013}{tope}"), "N·m")
 }
 
 /// Every fixed string the board can show, for the scans of R-0069 AC20.

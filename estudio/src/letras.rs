@@ -191,3 +191,20 @@ fn contornos(
 pub fn con_unidad(numero: &str, unidad: &str) -> String {
     format!("{numero}\u{202F}{unidad}")
 }
+
+/// `n` with its digit groups split by U+202F, «2 650» (rotorf-sico
+/// `brand/notation.md`: the thin space also between digit groups, so a line
+/// break never splits a number). Below a thousand, the digits alone.
+#[must_use]
+pub fn miles(n: u64) -> String {
+    let cifras = n.to_string();
+    let cabeza = cifras.len() % 3;
+    let mut s = String::with_capacity(cifras.len() + cifras.len() / 3 * 3);
+    for (i, c) in cifras.chars().enumerate() {
+        if i > 0 && i % 3 == cabeza {
+            s.push('\u{202F}');
+        }
+        s.push(c);
+    }
+    s
+}

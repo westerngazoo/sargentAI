@@ -31,7 +31,7 @@ mod servido;
 use std::sync::OnceLock;
 
 use estudio::escala::{nivel, PASOS};
-use estudio::letras::{ancho, con_unidad, texto, Cara};
+use estudio::letras::{ancho, con_unidad, miles, texto, Cara};
 use estudio::reparto::{
     self, px, y_px, Franja, ENCABEZADO_PT, ESCALA, ESCALA_Y_PROCEDENCIA, ETIQUETA_PT, FILA_CADERA,
     FILA_RODILLA, LECTURA_PT, LIENZO, LIENZO_APP, LIMITE_REEL_PX, SIN_COLOR, SOLO_APP, TABLERO_PT,
@@ -318,9 +318,12 @@ fn alguno_dice(ps: &[Pieza], aguja: &str) -> bool {
     textos_de(ps).iter().any(|t| t.texto.contains(aguja))
 }
 
-/// `nm` as the board writes it: its size, rounded to a whole number.
+/// `nm` as the board writes it: its size, rounded to a whole number, its
+/// digit groups split by U+202F (brand/notation.md).
 fn cifra(nm: f64) -> String {
-    format!("{:.0}", nm.abs().round())
+    // The served numbers in these tests are finite and below 10⁶.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    miles(nm.abs().round() as u64)
 }
 
 /// Whether `s` shows `valor` rounded, with its unit after U+202F, as a whole
@@ -904,6 +907,18 @@ fn a_moment_at_the_scale_itself_is_the_top_step_and_not_marked() {
     let b = barra_en(&ps, FILA_CADERA, "hip");
     assert_eq!((b.paso, b.fuera), (PASOS - 1, false));
     assert!(!alguno_dice(&ps, textos::FUERA_DE_ESCALA));
+}
+
+#[test]
+fn a_number_of_a_thousand_or_more_splits_its_digit_groups_with_u_202f() {
+    let respuesta = con_momento("knee", "knee_extensors", 1234.0);
+    let ps = piezas(&con(&respuesta, Modo::App, 100.0, Capa::Musculo, 1.0), T);
+    let fila: Vec<String> = textos_en(&ps, FILA_RODILLA);
+    assert!(
+        fila.iter().any(|s| s.contains("1\u{202F}234\u{202F}N·m")),
+        "{fila:?}"
+    );
+    assert!(fila.iter().all(|s| !s.contains("1234")), "{fila:?}");
 }
 
 #[test]

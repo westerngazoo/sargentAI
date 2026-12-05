@@ -195,3 +195,8 @@ fn no_string_in_the_list_is_empty() {
         assert!(!s.trim().is_empty(), "{s:?}");
     }
 }
+
+#[test]
+fn a_scale_of_a_thousand_or_more_splits_its_digit_groups() {
+    assert_eq!(escala(1000.0), "0\u{2013}1\u{202F}000\u{202F}N·m");
+}
