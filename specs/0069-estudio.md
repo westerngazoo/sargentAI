@@ -373,11 +373,16 @@ weights draw in those. Every height below is phone pt, the README's unit.
   - In `Musculo` the fill takes the moment's step colour (the five flat
     steps of AC13: the width is the number, the colour its step). In `Piel`
     and `RayosX` the fill is `bone`: no colour.
+  - Above the scale (the mockup has no such case): «fuera de escala», Saira
+    14.5 pt in `monito-naranja`, sits at the left margin on the meter's
+    line, its baseline at the track's foot, and the meter starts after it.
+    The bands leave no room for a third line, and the label line is full;
+    that row's track is shorter, its fill full, its marker at the end.
   - In `Musculo`, when the opposite group holds the joint, the bar shows
     what the figure shows (§2.7: the extensor at step 0): an empty fill at
     step 0. The number stays the real `|M|` (owner, 2026-12-05).
 - **The pill.** It sits at 348–378 pt, centred, on its own background:
-  - a fully rounded rectangle in `monito-marino` with a 1 px `monito-dial-apagado`
+  - a fully rounded rectangle in `monito-marino` with a 1 pt `monito-dial-apagado`
     border, 14 pt of padding;
   - its text Saira 16 pt in `monito-gris`.
   The text depends on the layer:
@@ -395,13 +400,16 @@ weights draw in those. Every height below is phone pt, the README's unit.
   not palette tokens; every other colour on the board is a token.
 - **The app-only band** (600–810 pt), in the mockup's order:
   - the playback row, 600–644 pt (69-g);
-  - the work card, 656–714 pt: a 1 px `monito-dial-apagado` border, radius
+  - the work card, 656–714 pt: a 1 pt `monito-dial-apagado` border, radius
     14 pt, «TRABAJO EN LA SUBIDA» in Mono 14.5 pt and «solo la barra ·
     calculado» in Saira 14.5 pt, both `monito-gris`, and the number in
     Mono 28 pt on the right;
   - the compact line of the uncoloured moments, under the card,
     `reparto::SIN_COLOR` = 722–738 pt. The playback row takes the top of the
-    band.
+    band. It is the one text allowed past the right margin, within the
+    canvas: the squat's two uncoloured joints fit; the exercises that serve
+    more joints have no scale, hence no board, in v1, and their line gets
+    its overflow rule when they do (69-k).
   The power card («mide el tiempo para verla») waits for R-0069 OQ-7.
 
 ### 2.12 The backend (slice 69-a)
@@ -594,7 +602,7 @@ Each slice is one PR of 100–400 lines, tests first.
   *Tests:* equal outlines for equal strings; sizes ≥ 16 pt and 14.5 pt,
   buttons 44 pt, U+202F between number and unit, only solid tokens (AC21);
   the fonts' licences present.
-- [ ] **69-f2a. Texts, board, the app's canvas.** `textos`, `tablero`, and
+- [x] **69-f2a. Texts, board, the app's canvas.** `textos`, `tablero`, and
   `reparto`'s two canvases (S-OQ-6). The board is data first (its pieces:
   texts and step bars, in canvas px), then drawn. Its rows: hip and knee,
   each with its number and its five-step bar; under them one compact line
