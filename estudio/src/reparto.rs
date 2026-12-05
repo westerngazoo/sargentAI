@@ -122,11 +122,12 @@ pub const SOLO_APP: Franja = Franja {
     desde_pt: 600.0,
     hasta_pt: 810.0,
 };
-/// App only: the compact line of the uncoloured moments, at the top of
-/// `SOLO_APP` (§2.7; owner, 2026-12-04: it does not fit above 1460 px).
+/// App only: the compact line of the uncoloured moments, in `SOLO_APP`
+/// under the work card (§2.7, §2.11a; owner, 2026-12-04 and 2026-12-05: it
+/// does not fit above 1460 px).
 pub const SIN_COLOR: Franja = Franja {
-    desde_pt: 600.0,
-    hasta_pt: 616.0,
+    desde_pt: 722.0,
+    hasta_pt: 738.0,
 };
 /// From this canvas height down nothing of the app is drawn: the reel's
 /// subtitle and caption.

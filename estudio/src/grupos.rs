@@ -58,7 +58,7 @@ pub fn fila(g: GrupoResistente) -> Fila {
 pub const SIN_DATO: f64 = 0.5;
 
 /// The group that extends `joint`, the one its moment may colour.
-fn extensores(joint: Articulacion) -> GrupoResistente {
+pub(crate) fn extensores(joint: Articulacion) -> GrupoResistente {
     match joint {
         Articulacion::Hip => GrupoResistente::HipExtensors,
         Articulacion::Knee => GrupoResistente::KneeExtensors,

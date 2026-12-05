@@ -12,16 +12,25 @@ use crate::respuesta::Articulacion;
 pub const ENCABEZADO_COLOR: &str = "COLOR = MOMENTO EN LA ARTICULACIÓN";
 /// The board's header in the layers without colour.
 pub const ENCABEZADO: &str = "MOMENTO EN LA ARTICULACIÓN";
-/// The help pill in the layers without colour.
+/// The help pill in the layers without colour (the mockup's).
+pub const ARRASTRA: &str = "arrastra para girar";
+/// The help pill in `Musculo` until the first touch: while there is colour
+/// the screen says it is not activation, and the pill stays (R-0069 AC13).
 pub const PASTILLA: &str = "toca un músculo · no es activación";
-/// The help pill while there is colour: it stays (R-0069 AC13).
+/// The help pill in `Musculo` after the first touch (the touch lands in
+/// 69-g2).
 pub const PASTILLA_COLOR: &str = "el color no es activación";
 /// A bar past the scale (R-0069 AC16).
 pub const FUERA_DE_ESCALA: &str = "fuera de escala";
-/// The work line (R-0069 AC19).
-pub const TRABAJO: &str = "TRABAJO EN LA SUBIDA · solo la barra · calculado";
-/// Every number's provenance (R-0069 AC17).
+/// The work card's title (R-0069 AC19).
+pub const TRABAJO: &str = "TRABAJO EN LA SUBIDA";
+/// The work card's note: what the work counts, and that it is computed.
+pub const TRABAJO_NOTA: &str = "solo la barra · calculado";
+/// Every number's provenance (R-0069 AC17); it heads the «Cómo se calcula»
+/// sheet (69-f2b).
 pub const PROCEDENCIA: &str = "calculado con un modelo de cuerpos rígidos";
+/// The provenance's short form on a tight line (SPEC-0069 §2.9).
+pub const CALCULADO: &str = "calculado";
 /// What the compact line of the uncoloured moments opens with (§2.7).
 pub const SIN_COLOR: &str = "sin color";
 
@@ -72,6 +81,15 @@ pub fn escala(escala_nm: f64) -> String {
     con_unidad(&format!("0\u{2013}{tope}"), "N·m")
 }
 
+/// The board's legend, «0–850 N·m · calculado»: the scale and the
+/// provenance's short form (SPEC-0069 §2.11a).
+///
+/// Precondition: as [`escala`].
+#[must_use]
+pub fn leyenda(escala_nm: f64) -> String {
+    format!("{} · {CALCULADO}", escala(escala_nm))
+}
+
 /// Every fixed string the board can show, for the scans of R-0069 AC20.
 #[must_use]
 pub fn todos() -> Vec<String> {
@@ -79,11 +97,14 @@ pub fn todos() -> Vec<String> {
     let mut v: Vec<String> = [
         ENCABEZADO_COLOR,
         ENCABEZADO,
+        ARRASTRA,
         PASTILLA,
         PASTILLA_COLOR,
         FUERA_DE_ESCALA,
         TRABAJO,
+        TRABAJO_NOTA,
         PROCEDENCIA,
+        CALCULADO,
         SIN_COLOR,
     ]
     .iter()
