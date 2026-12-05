@@ -15,6 +15,7 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 mod comun;
+mod figura_sola;
 #[allow(dead_code)]
 mod servido;
 
@@ -28,6 +29,7 @@ use motoreel_humano::{Capas, Fondo, Grupo};
 use serde_json::Value;
 
 use comun::{a_json, sentadilla};
+use figura_sola::figura;
 use servido::{abrir, completa, detenida, hacer, rechazada, servir, CUADROS_DETENIDA};
 
 /// The instant every frame is drawn at: past every layer's animation.
@@ -587,8 +589,8 @@ fn only_the_muscle_frame_changes_when_only_the_moments_change() {
     let mitad = con_momentos_por(0.5);
     for (que, k) in [("standing", 0.0), ("the bottom", 1.0)] {
         let piel = (
-            cuadro(&estado_con(servida.clone(), Capa::Piel, k), T),
-            cuadro(&estado_con(mitad.clone(), Capa::Piel, k), T),
+            figura(&estado_con(servida.clone(), Capa::Piel, k), T),
+            figura(&estado_con(mitad.clone(), Capa::Piel, k), T),
         );
         assert!(!piel.0.is_empty(), "premise: {que}: the skin draws");
         assert_eq!(piel.0, piel.1, "{que}: the skin carries no moment");
