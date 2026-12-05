@@ -5,7 +5,7 @@
 
 use motoreel_humano::{Capas, Fondo, Grupo};
 
-use crate::escala::{escala, nivel, PASOS};
+use crate::escala::{escala, fraccion, nivel};
 use crate::estado::Capa;
 use crate::respuesta::{Articulacion, GrupoResistente, Momento};
 
@@ -58,7 +58,7 @@ pub fn fila(g: GrupoResistente) -> Fila {
 pub const SIN_DATO: f64 = 0.5;
 
 /// The group that extends `joint`, the one its moment may colour.
-fn extensores(joint: Articulacion) -> GrupoResistente {
+pub(crate) fn extensores(joint: Articulacion) -> GrupoResistente {
     match joint {
         Articulacion::Hip => GrupoResistente::HipExtensors,
         Articulacion::Knee => GrupoResistente::KneeExtensors,
@@ -71,7 +71,7 @@ fn extensores(joint: Articulacion) -> GrupoResistente {
 
 /// The `Musculo` layer for one served frame's moments (SPEC-0069 §2.7):
 /// each joint whose extensors are coloured lights that group at its step
-/// over `escala` (step / (PASOS − 1)), or at step 0 when the opposite group
+/// over `escala` (`escala::fraccion` of its step), or at step 0 when the opposite group
 /// holds the joint (it is computed: its extensors are asked nothing); every
 /// other group without data. The served moments are both legs together
 /// (fbf's rule).
@@ -87,10 +87,9 @@ pub fn capas(momentos: &[Momento], escala: f64) -> Capas {
     momentos.iter().fold(base, |c, m| {
         let extensor = extensores(m.joint);
         match fila(extensor).color {
-            Some(grupo) if m.resisting == extensor => c.con(
-                grupo,
-                f64::from(nivel(m.moment, escala).paso) / f64::from(PASOS - 1),
-            ),
+            Some(grupo) if m.resisting == extensor => {
+                c.con(grupo, fraccion(nivel(m.moment, escala).paso))
+            }
             Some(grupo) => c.con(grupo, 0.0),
             None => c,
         }

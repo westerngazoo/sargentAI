@@ -16,7 +16,7 @@
 #[allow(dead_code)]
 mod comun;
 
-use estudio::escala::{escala, nivel, Nivel, PASOS};
+use estudio::escala::{escala, fraccion, nivel, Nivel, PASOS};
 use estudio::{limites, Respuesta};
 use fitai_core::exercise::{find, library, Value};
 
@@ -255,4 +255,22 @@ fn the_squat_s_scale_is_the_least_multiple_of_50_covering_every_body_drawn_at_th
         mayor.0,
         mayor.1
     );
+}
+
+// -------------------------------------------------------------- fraccion --
+
+#[test]
+fn fraccion_runs_from_the_first_step_to_the_top_one() {
+    assert_eq!(fraccion(0).to_bits(), 0.0_f64.to_bits());
+    assert_eq!(fraccion(PASOS - 1).to_bits(), 1.0_f64.to_bits());
+    assert_eq!(fraccion(2).to_bits(), 0.5_f64.to_bits());
+    for paso in 1..PASOS {
+        assert!(fraccion(paso) > fraccion(paso - 1), "{paso}");
+    }
+}
+
+#[test]
+fn fraccion_of_a_step_past_the_top_is_the_top() {
+    assert_eq!(fraccion(PASOS).to_bits(), 1.0_f64.to_bits());
+    assert_eq!(fraccion(u8::MAX).to_bits(), 1.0_f64.to_bits());
 }

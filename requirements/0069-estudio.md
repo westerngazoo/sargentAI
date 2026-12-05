@@ -186,7 +186,8 @@ engine answered.
   bar is marked «fuera de escala».
 - **AC17. Every number says where it comes from.** Each number reads
   «calculado con un modelo de cuerpos rígidos» or names what was measured
-  (a short «calculado» where a line is tight, the legend saying the rest). The legend opens a
+  (a short «calculado» where a line is tight: the board's legend reads
+  «0–850 N·m · calculado», and the full label heads the sheet). The legend opens a
   «Cómo se calcula» sheet that gives the model and its assumptions. Its text
   is built from the served model's own description (body, load, plane,
   quasi-static) and not copied from the reels, whose text names their own
@@ -427,6 +428,7 @@ engine answered.
 | 2026-12-02 | Accepted, with the proposal of every open question: OQ-1 (a) fitAI's library is the one source of numbers, the reels included; OQ-2 (c) the crate owns a copy of the tokens with a drift test in rotorf-sico; OQ-3 (a) the crate runs on the device, web first, through ADR 0003; OQ-4 a motoreel requirement for garust by git rev; OQ-5 derived lengths from the table; OQ-6 its own screen first; OQ-7 no stopwatch, so no power in the app yet; OQ-8 «≈» below 5 %; OQ-9 elevation fixed at 1°; OQ-10 single figure on the served exercises, VS with the leg group once a second leg exercise lands. | Owner, 2026-12-02: «si», to "¿Me das el OK y las respuestas a las preguntas abiertas?" after the proposals and their consequences (the reels' published numbers move where the models disagree) were laid out. |
 | 2026-12-02 | AC26 is met by one constructor: the app and rotorf-sico both parse the library's JSON (rotorf-sico serializes `fitai-core`'s output with the API's `Serialize`), so their inputs are equal by construction, guarded by a contract test (SPEC-0069 §2.3). | Owner accepted SPEC-0069 §5 on 2026-12-02: «si, acepto las propuestas». |
 | 2026-12-02 | OQ-10 narrowed: the curl and the pushdown join the Estudio after a motoreel one-arm sagittal pose (SPEC-0069 S-OQ-2, slices 69-0b and 69-k); the first release draws the squat, then the leg exercises as they enter the library. | Same answer. motoreel's pose applies to both arms and has no working side, and R-0069 §4 keeps rig code in motoreel. |
+| 2026-12-05 | The board's legend says the short «calculado»; the full provenance label heads the «Cómo se calcula» sheet. | Owner, 2026-12-05: under the mockup's mono legend the full label (~1250 px) does not fit the 1080 px canvas (SPEC-0069 §2.11a). |
 | 2026-12-03 | The provenance label is «calculado con un modelo de cuerpos rígidos», not «calculado, no medido»; not «simulación», since the model is quasi-static and simulates no motion. | Owner, 2026-12-03: «calculado no medido» is ambiguous; accepted the proposal («me gusta aceptada tu propuesta»). |
 
 ## Changelog
@@ -434,3 +436,5 @@ engine answered.
 - 2026-12-02 — created (Draft).
 - 2026-12-02 — accepted by the owner with §5's proposals.
 - 2026-12-03 — AC17's provenance label reworded (owner).
+- 2026-12-05 — AC17: the board's legend uses the short «calculado»; the full
+  label heads the sheet (owner).

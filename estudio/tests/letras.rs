@@ -11,7 +11,7 @@
 // Tests fail by panicking.
 #![allow(clippy::expect_used, clippy::panic)]
 
-use estudio::letras::{ancho, con_unidad, texto, Cara};
+use estudio::letras::{ancho, con_unidad, miles, texto, Cara};
 use estudio::reparto::{ESCALA, PX_POR_PT};
 use motoreel::{Align, Paint, Prim2, Pt2, Rgb, Seg, Style, Subpath};
 
@@ -485,4 +485,31 @@ fn a_number_with_its_unit_draws_without_a_box_between_them() {
         let prims = dibujar(&con_unidad("242", "N·m"), cara);
         assert_eq!(prims.len(), 6, "{cara:?}: 2, 4, 2, N, ·, m");
     }
+}
+
+// ---------------------------------------------------------------- miles --
+
+#[test]
+fn miles_groups_digits_by_three_with_u_202f() {
+    // brand/notation.md: U+202F also between digit groups («2 650 m»).
+    assert_eq!(miles(2650), "2\u{202F}650");
+    assert_eq!(miles(1000), "1\u{202F}000");
+    assert_eq!(miles(1_234_567), "1\u{202F}234\u{202F}567");
+}
+
+#[test]
+fn miles_leaves_numbers_below_a_thousand_alone() {
+    assert_eq!(miles(0), "0");
+    assert_eq!(miles(7), "7");
+    assert_eq!(miles(999), "999");
+}
+
+#[test]
+fn miles_never_groups_with_a_comma_a_point_or_a_plain_space() {
+    let s = miles(12_345);
+    assert_eq!(s, "12\u{202F}345");
+    assert!(
+        !s.contains(',') && !s.contains('.') && !s.contains(' '),
+        "{s:?}"
+    );
 }

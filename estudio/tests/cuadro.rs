@@ -7,12 +7,15 @@
 //! no figure: never the standard body in its place (R-0069 AC12; the
 //! refusal's text joins in 69-f). The same state and instant give the same
 //! primitives, and the same bytes through motoreel's SVG and PPM sinks
-//! (R-0069 AC3).
+//! (R-0069 AC3). Since 69-f2a the frame draws the board over the figure:
+//! the region and the refusals are checked on the figure alone
+//! (`figura_sola`), the board in `tests/tablero.rs`.
 
 // Tests fail by panicking.
 #![allow(clippy::expect_used, clippy::panic)]
 
 mod comun;
+mod figura_sola;
 #[allow(dead_code)]
 mod servido;
 
@@ -25,6 +28,7 @@ use motoreel::{FrameSink, PpmSink, Prim2, Pt2, Seg, SvgSink};
 use serde_json::Value;
 
 use comun::{a_json, sentadilla, sentadilla_a};
+use figura_sola::figura;
 use servido::{abrir, completa, detenida, hacer, rechazada, servir};
 
 /// The instant every frame is drawn at: past every layer's animation.
@@ -178,7 +182,7 @@ fn every_drawn_point_lies_in_the_figure_s_region() {
         }
     }
     for (c, k, giro) in casos {
-        let prims = cuadro(&estado(c, k, giro), T);
+        let prims = figura(&estado(c, k, giro), T);
         assert!(!prims.is_empty(), "{c:?}, k {k}, turned {giro}: a figure");
         for p in puntos(&prims) {
             let (x, y) = px(p);
@@ -223,7 +227,7 @@ fn a_refused_length_draws_no_figure_not_the_standard_body() {
         let e = servir(&abrir(), mutada(|r| largo(r, clave, valor)), 0.0);
         for c in CAPAS {
             assert!(
-                cuadro(&hacer(&e, Accion::Capa(c), 0.0), T).is_empty(),
+                figura(&hacer(&e, Accion::Capa(c), 0.0), T).is_empty(),
                 "{clave} = {valor}, {c:?}: no figure"
             );
         }
@@ -251,7 +255,7 @@ fn a_missing_length_or_point_draws_no_figure() {
     ] {
         let e = servir(&abrir(), respuesta, 0.0);
         let e = hacer(&e, Accion::Profundidad(k), 0.0);
-        assert!(cuadro(&e, T).is_empty(), "{que}: no figure");
+        assert!(figura(&e, T).is_empty(), "{que}: no figure");
     }
 }
 
@@ -344,7 +348,7 @@ fn the_tallest_body_tested_still_fits_the_figure_s_region() {
     for k in [0.0, 1.0] {
         let e = servir(&abrir(), alta.clone(), 0.0);
         let e = hacer(&e, Accion::Profundidad(k), 0.0);
-        let prims = cuadro(&e, T);
+        let prims = figura(&e, T);
         assert!(!prims.is_empty(), "2.10 m, k {k}: a figure");
         for p in puntos(&prims) {
             let (x, y) = px(p);
