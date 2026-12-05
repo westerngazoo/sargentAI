@@ -38,6 +38,15 @@ pub(crate) const MANGA: [Rgb; 3] = [rgb(120, 128, 150), rgb(120, 128, 150), rgb(
 pub(crate) const ACERO: [Rgb; 3] = [rgb(120, 128, 150), rgb(168, 171, 179), rgb(205, 212, 228)];
 /// The x-ray's glass tint (`monito-azul-sombra`).
 pub(crate) const VIDRIO: Rgb = rgb(18, 110, 168);
+/// The board's text (`monito-blanco`).
+pub(crate) const TEXTO: Rgb = rgb(246, 248, 255);
+/// The board's quiet text: header, legend, the uncoloured moments
+/// (`monito-gris`).
+pub(crate) const TEXTO_TENUE: Rgb = rgb(170, 180, 215);
+/// «fuera de escala» (`monito-naranja`).
+pub(crate) const AVISO: Rgb = rgb(255, 138, 31);
+/// A bar's unlit swatch (`monito-dial-apagado`).
+pub(crate) const APAGADA: Rgb = rgb(37, 44, 79);
 
 /// Every solid token of `palette.toml`'s `[tokens]` table, by name (its rgba
 /// ones, `line`, `line-soft`, `red-dim`, `gold-dim`, are not copied: R-0069
@@ -134,7 +143,7 @@ mod tests {
         nombres.map(token)
     }
 
-    /// The figure's colours are the palette's tokens they name, so the drift
+    /// The figure's and the board's colours are the palette's tokens they name, so the drift
     /// test on `TODOS` covers them too.
     #[test]
     fn the_figure_s_colours_are_the_tokens_they_name() {
@@ -181,5 +190,9 @@ mod tests {
             rampa(["monito-manga", "steel-dim", "monito-manga-luz"])
         );
         assert_eq!(VIDRIO, token("monito-azul-sombra"));
+        assert_eq!(TEXTO, token("monito-blanco"));
+        assert_eq!(TEXTO_TENUE, token("monito-gris"));
+        assert_eq!(AVISO, token("monito-naranja"));
+        assert_eq!(APAGADA, token("monito-dial-apagado"));
     }
 }

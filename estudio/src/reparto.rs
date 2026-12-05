@@ -1,11 +1,26 @@
 //! SPEC-0069 §2.11 — the layout of `fbf/docs/estudio/README.md` in canvas px
-//! (1080 × 1920, 1 pt = 2.769 px), and the canvas's image units. 69-d holds
-//! the figure's region; the rest joins in 69-f1.
+//! (1 pt = 2.769 px), and the canvas's image units. The reel draws on
+//! 1080 × 1920 px, the app on 1080 × 2215 px, in one coordinate system: the
+//! app's extra height lies below the reel's canvas (S-OQ-6).
 
 use motoreel::Pt2;
 
-/// The canvas, px.
+use crate::estado::Modo;
+
+/// The reel's canvas, px; also the frame `px` and `VISTA` measure from.
 pub const LIENZO: (f64, f64) = (1080.0, 1920.0);
+/// The app's canvas, px: as wide as the reel's, taller by its app-only band
+/// (S-OQ-6, owner, 2026-12-04).
+pub const LIENZO_APP: (f64, f64) = (1080.0, 2215.0);
+
+/// The canvas `modo` draws on.
+#[must_use]
+pub fn lienzo(modo: Modo) -> (f64, f64) {
+    match modo {
+        Modo::App => LIENZO_APP,
+        Modo::Reel => LIENZO,
+    }
+}
 /// The scene's and the sinks' view window, image units (1080/600 × 1920/600).
 pub const VISTA: (f64, f64) = (1.8, 3.2);
 /// Px per image unit.
@@ -106,6 +121,12 @@ pub const ESCALA_Y_PROCEDENCIA: Franja = Franja {
 pub const SOLO_APP: Franja = Franja {
     desde_pt: 600.0,
     hasta_pt: 810.0,
+};
+/// App only: the compact line of the uncoloured moments, at the top of
+/// `SOLO_APP` (§2.7; owner, 2026-12-04: it does not fit above 1460 px).
+pub const SIN_COLOR: Franja = Franja {
+    desde_pt: 600.0,
+    hasta_pt: 616.0,
 };
 /// From this canvas height down nothing of the app is drawn: the reel's
 /// subtitle and caption.

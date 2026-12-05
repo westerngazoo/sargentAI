@@ -14,7 +14,9 @@ pub mod limites;
 pub mod pose;
 pub mod reparto;
 mod respuesta;
+pub mod tablero;
 pub mod tempo;
+pub mod textos;
 pub mod tokens;
 
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
