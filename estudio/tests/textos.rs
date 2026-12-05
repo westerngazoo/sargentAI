@@ -1,15 +1,18 @@
-//! SPEC-0069 §2.7, §2.9, slice 69-f2a — `textos` holds every Spanish string
-//! the board shows, written once: the header by layer (R-0069 AC13), the
-//! help pill that says «no es activación» and the one that stays in
-//! `Musculo` (AC13), the rows that say both legs (AC15), «fuera de escala»
-//! (AC16), the provenance label (AC17), the work line (AC19), the joints'
-//! short names for the compact line of the uncoloured moments (§2.7), and
-//! the scale's legend with U+2013 and U+202F (AC21). `todos` lists every
+//! SPEC-0069 §2.7, §2.9, §2.11a, slice 69-f2a — `textos` holds every
+//! Spanish string the board shows, written once: the header by layer
+//! (R-0069 AC13); the pill, «arrastra para girar» in `Piel` and `RayosX` and
+//! «toca un músculo · no es activación» in `Musculo`, which becomes «el color
+//! no es activación» after the first touch (69-g2) (AC13); the rows that say
+//! both legs (AC15); «fuera de escala» (AC16); the provenance label, which
+//! heads the sheet (69-f2b), and its short form «calculado» in the board's
+//! legend (AC17, §2.9); the work card's title and note (AC19); the joints'
+//! short names for the compact line of the uncoloured moments (§2.7); and the
+//! scale and the legend with U+2013 and U+202F (AC21). `todos` lists every
 //! fixed one, so AC20's scan (`tests/tablero.rs`) covers them all.
 
 use estudio::textos::{
-    corto, escala, fila, todos, ENCABEZADO, ENCABEZADO_COLOR, FUERA_DE_ESCALA, PASTILLA,
-    PASTILLA_COLOR, PROCEDENCIA, TRABAJO,
+    corto, escala, fila, leyenda, todos, ARRASTRA, CALCULADO, ENCABEZADO, ENCABEZADO_COLOR,
+    FUERA_DE_ESCALA, PASTILLA, PASTILLA_COLOR, PROCEDENCIA, TRABAJO, TRABAJO_NOTA,
 };
 use estudio::{Articulacion, Capa};
 
@@ -47,21 +50,32 @@ fn the_header_in_the_other_layers_names_the_joint_s_moment_only() {
 }
 
 #[test]
-fn the_help_pill_says_touch_a_muscle_and_that_it_is_not_activation() {
+fn the_pill_without_colour_says_drag_to_turn() {
+    assert_eq!(ARRASTRA, "arrastra para girar");
+}
+
+#[test]
+fn the_muscle_layer_s_pill_says_touch_a_muscle_and_that_it_is_not_activation() {
     assert_eq!(PASTILLA, "toca un músculo · no es activación");
 }
 
 #[test]
-fn the_muscle_layer_s_pill_says_the_colour_is_not_activation() {
+fn the_muscle_layer_s_pill_after_a_touch_says_the_colour_is_not_activation() {
     assert_eq!(PASTILLA_COLOR, "el color no es activación");
 }
 
 #[test]
-fn both_pills_say_it_is_not_activation_and_differ() {
+fn both_muscle_layer_pills_say_it_is_not_activation_and_differ() {
     for pill in [PASTILLA, PASTILLA_COLOR] {
         assert!(pill.contains(NO_ES_ACTIVACION), "{pill:?}");
     }
     assert_ne!(PASTILLA, PASTILLA_COLOR);
+}
+
+#[test]
+fn the_three_pills_differ() {
+    assert_ne!(ARRASTRA, PASTILLA);
+    assert_ne!(ARRASTRA, PASTILLA_COLOR);
 }
 
 #[test]
@@ -70,13 +84,28 @@ fn an_over_scale_bar_is_marked_fuera_de_escala() {
 }
 
 #[test]
-fn the_work_line_says_the_rise_the_bar_only_and_calculated() {
-    assert_eq!(TRABAJO, "TRABAJO EN LA SUBIDA · solo la barra · calculado");
+fn the_work_card_s_title_says_the_work_in_the_rise() {
+    assert_eq!(TRABAJO, "TRABAJO EN LA SUBIDA");
+}
+
+#[test]
+fn the_work_card_s_note_says_the_bar_only_and_calculated() {
+    assert_eq!(TRABAJO_NOTA, "solo la barra · calculado");
+    assert!(TRABAJO_NOTA.ends_with(CALCULADO), "{TRABAJO_NOTA:?}");
 }
 
 #[test]
 fn the_provenance_label_is_the_owner_s() {
     assert_eq!(PROCEDENCIA, "calculado con un modelo de cuerpos rígidos");
+}
+
+#[test]
+fn the_provenance_s_short_form_is_calculated() {
+    assert_eq!(CALCULADO, "calculado");
+    assert!(
+        PROCEDENCIA.starts_with(CALCULADO),
+        "the short form is the label's first word"
+    );
 }
 
 // ----------------------------------------------------------------- fila --
@@ -162,6 +191,34 @@ fn the_legend_uses_an_en_dash_and_a_thin_space_not_a_hyphen_nor_a_space() {
     assert!(s.contains('\u{2013}') && s.contains('\u{202F}'), "{s:?}");
 }
 
+// -------------------------------------------------------------- leyenda --
+
+#[test]
+fn the_board_s_legend_of_the_squat_is_0_to_850_newton_metres_calculated() {
+    assert_eq!(leyenda(850.0), "0\u{2013}850\u{202F}N·m · calculado");
+}
+
+#[test]
+fn the_board_s_legend_is_the_scale_then_calculated() {
+    for nm in [500.0, 850.0, 1000.0] {
+        assert_eq!(leyenda(nm), format!("{} · {CALCULADO}", escala(nm)), "{nm}");
+    }
+    assert_ne!(leyenda(500.0), leyenda(850.0));
+}
+
+#[test]
+fn the_board_s_legend_does_not_carry_the_long_provenance_label() {
+    assert!(!leyenda(850.0).contains(PROCEDENCIA));
+}
+
+#[test]
+fn the_board_s_legend_of_a_thousand_or_more_splits_its_digit_groups() {
+    assert_eq!(
+        leyenda(1000.0),
+        "0\u{2013}1\u{202F}000\u{202F}N·m · calculado"
+    );
+}
+
 // ---------------------------------------------------------------- todos --
 
 #[test]
@@ -170,11 +227,14 @@ fn every_fixed_string_is_in_the_list() {
     let mut esperados: Vec<String> = [
         ENCABEZADO_COLOR,
         ENCABEZADO,
+        ARRASTRA,
         PASTILLA,
         PASTILLA_COLOR,
         FUERA_DE_ESCALA,
         TRABAJO,
+        TRABAJO_NOTA,
         PROCEDENCIA,
+        CALCULADO,
     ]
     .map(str::to_owned)
     .to_vec();

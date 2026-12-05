@@ -1,19 +1,29 @@
-//! SPEC-0069 §2.7, §2.9, §2.11, slice 69-f2a — the board, as data first
-//! (`tablero::piezas`: texts and step bars in canvas px, y down) and then
-//! drawn (`tablero::dibujar`: texts through `letras::texto`, bars as filled
-//! rects); `cuadro` draws it over the figure.
+//! SPEC-0069 §2.7, §2.9, §2.11, §2.11a, slice 69-f2a — the board, as data
+//! first (`tablero::piezas`: texts, meters and backgrounds in canvas px, y
+//! down) and then drawn (`tablero::dibujar`: texts through `letras::texto`,
+//! a meter as its track, fill and marker, a background as one path); `cuadro`
+//! draws it over the figure. Within the README's bands the mockup
+//! (`fbf/docs/estudio/maqueta.html`) governs the layout (§2.11a, owner,
+//! 2026-12-05); every height is phone pt through `reparto::y_px`.
 //!
-//! - The header by layer, and the «no es activación» pill that stays in
-//!   `Musculo` (R-0069 AC13).
+//! - The header by layer, Mono 15.2 pt in `bone` on the mockup's 442–462 pt
+//!   line box; the pill on its background at 348–378 pt, «arrastra para
+//!   girar» in `Piel` and `RayosX`, «toca un músculo · no es activación» in
+//!   `Musculo`, where it stays (R-0069 AC13: while there is colour the screen
+//!   says it is not activation).
 //! - The hip and knee rows say both legs and show the served moment at the
 //!   drawn frame (`tempo::cuadro_en`), as served: never doubled, halved or
-//!   signed (AC15).
-//! - Each row's bar is its moment's step on the exercise's scale; a moment
-//!   above it keeps its real number and is marked «fuera de escala» (AC16).
+//!   signed (AC15); the number Mono 23 pt on the left, the label Mono 14.5 pt
+//!   on the right.
+//! - Each row's meter fills to `min(|M| / escala, 1)`; in `Musculo` it takes
+//!   its moment's step, and a joint the opposite group holds shows an empty
+//!   meter at step 0; a moment above the scale keeps its real number and is
+//!   marked «fuera de escala» on the meter's line (AC13, AC16).
 //! - Every other served moment is named, uncoloured, on one compact line in
-//!   the app only, in `reparto::SIN_COLOR` (§2.7; owner, 2026-12-04).
-//! - The legend is the scale and the provenance label (AC17).
-//! - The work line only in the app and only when `work_j` is served (AC19).
+//!   the app only, in `reparto::SIN_COLOR`, under the work card (§2.7).
+//! - The legend is «0–850 N·m · calculado», after the five-step key in
+//!   `Musculo` (AC17, §2.11a).
+//! - The work card only in the app and only when `work_j` is served (AC19).
 //! - No clinical word anywhere (AC20).
 //! - Every piece in its README band, at its size, in a solid token, within
 //!   the canvas, U+202F before every unit; nothing of the board at or below
@@ -33,12 +43,15 @@ use std::sync::OnceLock;
 use estudio::escala::{nivel, PASOS};
 use estudio::letras::{ancho, con_unidad, miles, texto, Cara};
 use estudio::reparto::{
-    self, px, y_px, Franja, ENCABEZADO_PT, ESCALA, ESCALA_Y_PROCEDENCIA, ETIQUETA_PT, FILA_CADERA,
+    self, px, tam_px, y_px, Franja, ESCALA, ESCALA_Y_PROCEDENCIA, ETIQUETA_PT, FILA_CADERA,
     FILA_RODILLA, LECTURA_PT, LIENZO, LIENZO_APP, LIMITE_REEL_PX, SIN_COLOR, SOLO_APP, TABLERO_PT,
 };
 use estudio::tablero::{dibujar, piezas, Pieza};
 use estudio::textos::{self, corto, fila, todos};
-use estudio::{cuadro, tempo, tokens, Accion, Articulacion, Capa, Estado, Modo, Respuesta};
+use estudio::{
+    cuadro, tempo, tokens, Accion, Articulacion, Capa, Estado, GrupoResistente, Modo, Momento,
+    Respuesta,
+};
 use motoreel::{Align, Fill, Paint, Prim2, Pt2, Rgb, Seg};
 use serde_json::{json, Value};
 
@@ -57,6 +70,9 @@ const FINO: char = '\u{202F}';
 /// Rounding in a computed px.
 const TOL: f64 = 1e-9;
 
+/// Rounding in a drawn px (through image units and back).
+const TOL_DIBUJO: f64 = 1e-6;
+
 /// The three layers.
 const CAPAS: [Capa; 3] = [Capa::Piel, Capa::Musculo, Capa::RayosX];
 
@@ -70,11 +86,50 @@ const CARGAS: [f64; 3] = [0.0, 100.0, 200.0];
 /// The depths every sweep is drawn at: standing, half-way, the bottom.
 const PROFUNDIDADES: [f64; 3] = [0.0, 0.5, 1.0];
 
+/// The leg rows and their bands.
+const FILAS: [(Articulacion, Franja); 2] = [
+    (Articulacion::Hip, FILA_CADERA),
+    (Articulacion::Knee, FILA_RODILLA),
+];
+
 /// The compact line's own words (SPEC-0069 §2.7, the owner's example).
 const SIN_COLOR_TXT: &str = "sin color";
 
 /// What the screen must say while there is colour (AC13).
 const NO_ES_ACTIVACION: &str = "no es activación";
+
+// The mockup's measures (§2.11a), phone pt.
+
+/// The board's margins.
+const MARGEN_PT: f64 = 34.0;
+/// The header's line box: the mockup's `h4`, 20 pt from the board's top.
+const ENCABEZADO_CAJA_PT: (f64, f64) = (442.0, 462.0);
+/// A row's number.
+const CIFRA_PT: f64 = 23.0;
+/// A meter's top below its row's top.
+const MEDIDOR_BAJO_FILA_PT: f64 = 25.0;
+/// A meter's track's height.
+const VIA_ALTO_PT: f64 = 11.0;
+/// A meter's marker: width, height, and how far above the track's top.
+const MARCA_PT: (f64, f64, f64) = (2.0, 17.0, 3.0);
+/// The pill's top and height.
+const PASTILLA_PT: (f64, f64) = (348.0, 30.0);
+/// The pill's padding on each side.
+const PASTILLA_RELLENO_PT: f64 = 14.0;
+/// The pill text's baseline, about.
+const PASTILLA_BASE_PT: f64 = 368.5;
+/// The legend's baseline.
+const LEYENDA_BASE_PT: f64 = 566.0;
+/// The five-step key: its top, its width, its height.
+const CLAVE_PT: (f64, f64, f64) = (556.0, 36.0, 10.0);
+/// The work card: its top, its foot, its radius, its padding.
+const TARJETA_PT: (f64, f64, f64, f64) = (656.0, 714.0, 14.0, 14.0);
+/// The work card's title and note baselines, about.
+const TARJETA_BASES_PT: (f64, f64) = (679.0, 699.0);
+/// The work card's number.
+const TARJETA_CIFRA_PT: f64 = 28.0;
+/// How far an «about» baseline may sit from the mockup's, pt.
+const CASI_PT: f64 = 1.0;
 
 /// AC20's words, case- and accent-folded (R-0045 AC14): safety, injury,
 /// prevention, diagnosis, treatment, rehabilitation, therapy, pain,
@@ -97,6 +152,11 @@ const CLINICAS: [&str; 13] = [
 
 /// The units a number on the board may carry.
 const UNIDADES: [&str; 4] = ["N·m", "J", "W", "kg"];
+
+/// The board's margin, px.
+fn margen() -> f64 {
+    tam_px(MARGEN_PT)
+}
 
 // --------------------------------------------------------------- states --
 
@@ -174,16 +234,31 @@ fn con_momento(joint: &str, resisting: &str, nm: f64) -> Respuesta {
     mutada(|r| fijar_momento(r, joint, resisting, nm))
 }
 
-/// The moment at `art` of the frame drawn at `t`, N·m as served.
-fn momento(e: &Estado, t: f64, art: Articulacion) -> f64 {
+/// The served moment at `art` of the frame drawn at `t`.
+fn servido_en(e: &Estado, t: f64, art: Articulacion) -> Momento {
     let r = e.lugar.vigente.as_deref().expect("premise: an answer");
     let i = tempo::cuadro_en(e, t).expect("premise: a drawn frame");
-    r.rango.frames[i]
+    *r.rango.frames[i]
         .moments
         .iter()
         .find(|m| m.joint == art)
         .unwrap_or_else(|| panic!("premise: {art:?} is served"))
-        .moment
+}
+
+/// The moment at `art` of the frame drawn at `t`, N·m as served.
+fn momento(e: &Estado, t: f64, art: Articulacion) -> f64 {
+    servido_en(e, t, art).moment
+}
+
+/// Whether the group opposite a leg joint's extensors holds it (§2.7: the
+/// figure then lights the extensor at step 0).
+fn sostiene_el_opuesto(m: &Momento) -> bool {
+    let extensores = match m.joint {
+        Articulacion::Hip => GrupoResistente::HipExtensors,
+        Articulacion::Knee => GrupoResistente::KneeExtensors,
+        otra => panic!("premise: {otra:?} has no row"),
+    };
+    m.resisting != extensores
 }
 
 /// Every state the sweeps check, named: both modes, the three layers, the
@@ -235,12 +310,40 @@ struct Txt<'a> {
     color: Rgb,
 }
 
-/// A bar piece.
+impl Txt<'_> {
+    /// Its left and right ends, px.
+    fn extremos(&self) -> (f64, f64) {
+        let ancho_px = ancho(self.texto, self.cara, self.pt) * ESCALA;
+        let izquierda = match self.alinea {
+            Align::Left => self.x,
+            Align::Center => self.x - ancho_px / 2.0,
+            Align::Right => self.x - ancho_px,
+        };
+        (izquierda, izquierda + ancho_px)
+    }
+}
+
+/// A meter piece.
 #[derive(Clone, Copy, Debug)]
 struct Bar {
+    x: f64,
     y: f64,
-    paso: u8,
+    ancho: f64,
+    llena: f64,
+    paso: Option<u8>,
     fuera: bool,
+}
+
+/// A background piece.
+#[derive(Clone, Copy, Debug)]
+struct Fnd {
+    x: f64,
+    y: f64,
+    ancho: f64,
+    alto: f64,
+    radio: f64,
+    relleno: Option<Rgb>,
+    borde: Option<Rgb>,
 }
 
 fn textos_de(ps: &[Pieza]) -> Vec<Txt<'_>> {
@@ -263,7 +366,7 @@ fn textos_de(ps: &[Pieza]) -> Vec<Txt<'_>> {
                 alinea: *alinea,
                 color: *color,
             }),
-            Pieza::Barra { .. } => None,
+            Pieza::Barra { .. } | Pieza::Fondo { .. } => None,
         })
         .collect()
 }
@@ -272,30 +375,72 @@ fn barras_de(ps: &[Pieza]) -> Vec<Bar> {
     ps.iter()
         .filter_map(|p| match p {
             Pieza::Barra {
+                x_px,
                 y_px: y,
+                ancho_px,
+                llena,
                 paso,
                 fuera_de_escala,
-                ..
             } => Some(Bar {
+                x: *x_px,
                 y: *y,
+                ancho: *ancho_px,
+                llena: *llena,
                 paso: *paso,
                 fuera: *fuera_de_escala,
             }),
-            Pieza::Texto { .. } => None,
+            Pieza::Texto { .. } | Pieza::Fondo { .. } => None,
         })
         .collect()
 }
 
-/// A piece's baseline (a text) or top (a bar), canvas px.
+fn fondos_de(ps: &[Pieza]) -> Vec<Fnd> {
+    ps.iter()
+        .filter_map(|p| match p {
+            Pieza::Fondo {
+                x_px,
+                y_px: y,
+                ancho_px,
+                alto_px,
+                radio_px,
+                relleno,
+                borde,
+            } => Some(Fnd {
+                x: *x_px,
+                y: *y,
+                ancho: *ancho_px,
+                alto: *alto_px,
+                radio: *radio_px,
+                relleno: *relleno,
+                borde: *borde,
+            }),
+            Pieza::Texto { .. } | Pieza::Barra { .. } => None,
+        })
+        .collect()
+}
+
+/// A piece's baseline (a text) or top (a meter, a background), canvas px.
 fn y_de(p: &Pieza) -> f64 {
     match p {
-        Pieza::Texto { y_px: y, .. } | Pieza::Barra { y_px: y, .. } => *y,
+        Pieza::Texto { y_px: y, .. }
+        | Pieza::Barra { y_px: y, .. }
+        | Pieza::Fondo { y_px: y, .. } => *y,
     }
 }
 
 /// Whether `y` (canvas px) lies in `f`, its ends included.
 fn en_franja(y: f64, f: Franja) -> bool {
     y_px(f.desde_pt) - TOL <= y && y <= y_px(f.hasta_pt) + TOL
+}
+
+/// Whether a background lies wholly in `f`, its top and its foot.
+fn fondo_en(f: &Fnd, franja: Franja) -> bool {
+    en_franja(f.y, franja) && en_franja(f.y + f.alto, franja)
+}
+
+/// Whether `a` and `b` (px) agree up to `tol`.
+fn casi(a: f64, b: f64, tol: f64) -> bool {
+    (a - b).abs() <= tol
 }
 
 /// The one text piece containing `aguja`.
@@ -345,7 +490,7 @@ fn muestra_en(ps: &[Pieza], franja: Franja, valor: f64, unidad: &str) -> bool {
         .any(|t| en_franja(t.y, franja) && dice(t.texto, valor, unidad))
 }
 
-/// The one bar whose top lies in `franja`.
+/// The one meter whose top lies in `franja`.
 fn barra_en(ps: &[Pieza], franja: Franja, que: &str) -> Bar {
     let hallados: Vec<Bar> = barras_de(ps)
         .into_iter()
@@ -353,7 +498,39 @@ fn barra_en(ps: &[Pieza], franja: Franja, que: &str) -> Bar {
         .collect();
     match hallados.as_slice() {
         [una] => *una,
-        otras => panic!("{que}: {} bars in {franja:?}: {otras:?}", otras.len()),
+        otras => panic!("{que}: {} meters in {franja:?}: {otras:?}", otras.len()),
+    }
+}
+
+/// The one text piece in `franja` that carries a unit of N·m: the row's
+/// number.
+fn numero_en<'a>(ps: &'a [Pieza], franja: Franja, que: &str) -> Txt<'a> {
+    let hallados: Vec<Txt<'a>> = textos_de(ps)
+        .into_iter()
+        .filter(|t| en_franja(t.y, franja) && t.texto.contains("N·m"))
+        .collect();
+    match hallados.as_slice() {
+        [uno] => *uno,
+        otros => panic!("{que}: {} numbers in {franja:?}: {otros:?}", otros.len()),
+    }
+}
+
+/// The backgrounds lying wholly in `franja`.
+fn fondos_en(ps: &[Pieza], franja: Franja) -> Vec<Fnd> {
+    fondos_de(ps)
+        .into_iter()
+        .filter(|f| fondo_en(f, franja))
+        .collect()
+}
+
+/// The one background lying wholly in `franja`.
+fn el_fondo_en(ps: &[Pieza], franja: Franja, que: &str) -> Fnd {
+    match fondos_en(ps, franja).as_slice() {
+        [uno] => *uno,
+        otros => panic!(
+            "{que}: {} backgrounds in {franja:?}: {otros:?}",
+            otros.len()
+        ),
     }
 }
 
@@ -364,6 +541,14 @@ fn textos_en(ps: &[Pieza], franja: Franja) -> Vec<String> {
         .filter(|t| en_franja(t.y, franja))
         .map(|t| t.texto.to_owned())
         .collect()
+}
+
+/// The pill's text for `capa` in 69-f2a (no touch yet).
+fn pastilla_de(capa: Capa) -> &'static str {
+    match capa {
+        Capa::Musculo => textos::PASTILLA,
+        Capa::Piel | Capa::RayosX => textos::ARRASTRA,
+    }
 }
 
 // -------------------------------------------------------------- scanners --
@@ -479,7 +664,7 @@ fn relleno(p: &Prim2) -> Rgb {
                 },
             ..
         } => *c,
-        otra => panic!("a swatch is a flat-filled Path, not {otra:?}"),
+        otra => panic!("a meter's part is a flat-filled Path, not {otra:?}"),
     }
 }
 
@@ -491,24 +676,119 @@ fn token(nombre: &str) -> Rgb {
         .map_or_else(|| panic!("«{nombre}» is a palette token"), |&(_, c)| c)
 }
 
-/// The least x of a primitive's points, image units.
-fn x_min(p: &Prim2) -> f64 {
-    puntos(std::slice::from_ref(p))
-        .iter()
-        .map(|q| q.x)
-        .fold(f64::INFINITY, f64::min)
+/// Whether `c` is a solid palette token.
+fn es_token(c: Rgb) -> bool {
+    tokens::TODOS.iter().any(|&(_, t)| t == c)
 }
 
-/// A bar's swatches' colours, left to right.
-fn muestras(paso: u8, fuera_de_escala: bool) -> Vec<Rgb> {
-    let mut prims = dibujar(&[Pieza::Barra {
-        x_px: 300.0,
-        y_px: 1300.0,
+/// The box a primitive list's points span, canvas px.
+#[derive(Clone, Copy, Debug)]
+struct Caja {
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+}
+
+impl Caja {
+    fn alto(&self) -> f64 {
+        self.y1 - self.y0
+    }
+
+    fn ancho(&self) -> f64 {
+        self.x1 - self.x0
+    }
+
+    /// Whether it is (`x`, `y`, `ancho`, `alto`) up to drawing rounding.
+    fn es(&self, x: f64, y: f64, ancho: f64, alto: f64) -> bool {
+        casi(self.x0, x, TOL_DIBUJO)
+            && casi(self.y0, y, TOL_DIBUJO)
+            && casi(self.x1, x + ancho, TOL_DIBUJO)
+            && casi(self.y1, y + alto, TOL_DIBUJO)
+    }
+}
+
+fn caja(prims: &[Prim2]) -> Caja {
+    let ps: Vec<(f64, f64)> = puntos(prims).into_iter().map(px).collect();
+    assert!(!ps.is_empty(), "premise: something drawn");
+    Caja {
+        x0: ps.iter().map(|p| p.0).fold(f64::INFINITY, f64::min),
+        y0: ps.iter().map(|p| p.1).fold(f64::INFINITY, f64::min),
+        x1: ps.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max),
+        y1: ps.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max),
+    }
+}
+
+/// The meter every `dibujar` test draws: its left edge, top and width, px.
+const MEDIDOR_PX: (f64, f64, f64) = (300.0, 1300.0, 600.0);
+
+fn medidor_pieza(llena: f64, paso: Option<u8>) -> Pieza {
+    Pieza::Barra {
+        x_px: MEDIDOR_PX.0,
+        y_px: MEDIDOR_PX.1,
+        ancho_px: MEDIDOR_PX.2,
+        llena,
         paso,
-        fuera_de_escala,
-    }]);
-    prims.sort_by(|a, b| x_min(a).total_cmp(&x_min(b)));
-    prims.iter().map(relleno).collect()
+        fuera_de_escala: false,
+    }
+}
+
+/// A drawn part of a meter: its box and its colour, and where it was drawn.
+#[derive(Clone, Copy, Debug)]
+struct Parte {
+    caja: Caja,
+    color: Rgb,
+    orden: usize,
+}
+
+/// A drawn meter's parts: the marker is the one 17 pt tall; of the 11 pt
+/// tall ones the track is drawn first (a fill under its track would not
+/// show) and the fill second.
+#[derive(Clone, Copy, Debug)]
+struct Partes {
+    via: Parte,
+    relleno: Option<Parte>,
+    marca: Parte,
+}
+
+fn partes(llena: f64, paso: Option<u8>) -> Partes {
+    let prims = dibujar(&[medidor_pieza(llena, paso)]);
+    let todas: Vec<Parte> = prims
+        .iter()
+        .enumerate()
+        .map(|(orden, p)| Parte {
+            caja: caja(std::slice::from_ref(p)),
+            color: relleno(p),
+            orden,
+        })
+        .collect();
+    let (marcas, tiras): (Vec<Parte>, Vec<Parte>) = todas
+        .iter()
+        .partition(|p| casi(p.caja.alto(), tam_px(MARCA_PT.1), TOL_DIBUJO));
+    let [marca] = marcas.as_slice() else {
+        panic!("llena {llena} {paso:?}: one 17 pt marker, not {marcas:?}");
+    };
+    match tiras.as_slice() {
+        [via] => Partes {
+            via: *via,
+            relleno: None,
+            marca: *marca,
+        },
+        [via, tira] => Partes {
+            via: *via,
+            relleno: Some(*tira),
+            marca: *marca,
+        },
+        otras => panic!("llena {llena} {paso:?}: a track and at most a fill, not {otras:?}"),
+    }
+}
+
+/// Step `paso`'s colour: the fill a half-full meter at that step draws.
+fn color_de_paso(paso: u8) -> Rgb {
+    partes(0.5, Some(paso))
+        .relleno
+        .expect("a half-full meter has a fill")
+        .color
 }
 
 // ================================================================ AC13 ==
@@ -538,47 +818,79 @@ fn the_header_in_skin_and_x_ray_names_the_moment_and_no_colour() {
 }
 
 #[test]
-fn the_header_is_mono_at_the_board_s_size_on_its_line() {
+fn the_header_is_mono_15_2_pt_in_bone_at_the_left_margin_within_its_line_box() {
+    let (arriba, abajo) = (y_px(ENCABEZADO_CAJA_PT.0), y_px(ENCABEZADO_CAJA_PT.1));
     for modo in MODOS {
         for capa in CAPAS {
             let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
-            let h = el_que_dice(&ps, textos::ENCABEZADO, &format!("{modo:?} {capa:?}"));
-            assert_eq!(h.cara, Cara::Mono, "{modo:?} {capa:?}");
-            assert_eq!(h.pt.to_bits(), TABLERO_PT.to_bits(), "{modo:?} {capa:?}");
+            let que = format!("{modo:?} {capa:?}");
+            let h = el_que_dice(&ps, textos::ENCABEZADO, &que);
+            assert_eq!(h.cara, Cara::Mono, "{que}");
+            assert_eq!(h.pt.to_bits(), TABLERO_PT.to_bits(), "{que}");
+            assert_eq!(h.color, token("bone"), "{que}");
+            assert_eq!(h.alinea, Align::Left, "{que}");
+            assert!(casi(h.x, margen(), TOL), "{que}: at x {} px", h.x);
             assert!(
-                (h.y - y_px(ENCABEZADO_PT)).abs() < TOL,
-                "{modo:?} {capa:?}: baseline {} px, not {} px",
-                h.y,
-                y_px(ENCABEZADO_PT)
+                arriba - TOL <= h.y && h.y <= abajo + TOL,
+                "{que}: baseline {} px outside the line box {arriba}–{abajo} px",
+                h.y
             );
         }
     }
 }
 
 #[test]
-fn the_pill_in_skin_and_x_ray_says_touch_a_muscle_not_activation() {
+fn the_header_s_ink_lies_between_the_layer_control_and_the_hip_row() {
+    for modo in MODOS {
+        for capa in CAPAS {
+            let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
+            let que = format!("{modo:?} {capa:?}");
+            let h = el_que_dice(&ps, textos::ENCABEZADO, &que);
+            let tinta = texto(h.texto, h.cara, h.pt, unidades(h.x, h.y), h.alinea, h.color);
+            let c = caja(&tinta);
+            assert!(
+                c.y0 > y_px(reparto::CAPAS.hasta_pt),
+                "{que}: the glyph tops at {} px reach the layer control ({} px)",
+                c.y0,
+                y_px(reparto::CAPAS.hasta_pt)
+            );
+            assert!(
+                c.y1 < y_px(FILA_CADERA.desde_pt),
+                "{que}: the glyphs reach {} px, into the hip row",
+                c.y1
+            );
+        }
+    }
+}
+
+#[test]
+fn the_pill_in_skin_and_x_ray_says_drag_to_turn() {
     for modo in MODOS {
         for capa in [Capa::Piel, Capa::RayosX] {
             let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
-            let p = el_que_dice(&ps, textos::PASTILLA, &format!("{modo:?} {capa:?}"));
-            assert_eq!(p.texto, textos::PASTILLA);
-            assert!(
-                !alguno_dice(&ps, textos::PASTILLA_COLOR),
-                "{modo:?} {capa:?}: the muscle layer's pill"
-            );
+            let que = format!("{modo:?} {capa:?}");
+            let p = el_que_dice(&ps, textos::ARRASTRA, &que);
+            assert_eq!(p.texto, textos::ARRASTRA, "{que}");
+            for otra in [textos::PASTILLA, textos::PASTILLA_COLOR] {
+                assert!(!alguno_dice(&ps, otra), "{que}: «{otra}»");
+            }
         }
     }
 }
 
 #[test]
-fn the_pill_in_the_muscle_layer_says_the_colour_is_not_activation() {
+fn the_pill_in_the_muscle_layer_says_touch_a_muscle_it_is_not_activation() {
     for modo in MODOS {
         let ps = piezas(&estado(modo, 100.0, Capa::Musculo, 1.0), T);
-        let p = el_que_dice(&ps, textos::PASTILLA_COLOR, &format!("{modo:?}"));
-        assert_eq!(p.texto, textos::PASTILLA_COLOR);
+        let p = el_que_dice(&ps, textos::PASTILLA, &format!("{modo:?}"));
+        assert_eq!(p.texto, textos::PASTILLA);
         assert!(
-            !alguno_dice(&ps, textos::PASTILLA),
-            "{modo:?}: the touch pill goes in Musculo"
+            !alguno_dice(&ps, textos::ARRASTRA),
+            "{modo:?}: the drag pill goes in Musculo"
+        );
+        assert!(
+            !alguno_dice(&ps, textos::PASTILLA_COLOR),
+            "{modo:?}: the after-touch pill before any touch (69-g2)"
         );
     }
 }
@@ -589,10 +901,7 @@ fn the_muscle_layer_s_pill_stays_at_every_depth() {
         for i in 0..=20 {
             let k = f64::from(i) / 20.0;
             let ps = piezas(&estado(modo, 100.0, Capa::Musculo, k), T);
-            assert!(
-                alguno_dice(&ps, textos::PASTILLA_COLOR),
-                "{modo:?} at k = {k}"
-            );
+            assert!(alguno_dice(&ps, NO_ES_ACTIVACION), "{modo:?} at k = {k}");
         }
     }
 }
@@ -607,24 +916,122 @@ fn the_muscle_layer_s_pill_stays_at_every_instant_from_the_layer_change_through_
             let t = f64::from(i) * 0.05;
             let ps = piezas(&e, t);
             assert!(!ps.is_empty(), "premise: {modo:?} at {t} s draws a board");
+            assert!(alguno_dice(&ps, NO_ES_ACTIVACION), "{modo:?} at {t} s");
+        }
+    }
+}
+
+#[test]
+fn while_there_is_colour_the_screen_says_it_is_not_activation() {
+    for modo in MODOS {
+        for kg in CARGAS {
+            for k in PROFUNDIDADES {
+                let ps = piezas(&estado(modo, kg, Capa::Musculo, k), T);
+                assert!(alguno_dice(&ps, NO_ES_ACTIVACION), "{modo:?} {kg} kg k={k}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_pill_says_it_again_after_a_round_trip_through_skin() {
+    for modo in MODOS {
+        let e = estado(modo, 100.0, Capa::Musculo, 0.5);
+        let e = hacer(&e, Accion::Capa(Capa::Piel), 1.0);
+        assert!(
+            !alguno_dice(&piezas(&e, T), NO_ES_ACTIVACION),
+            "premise: {modo:?} Piel shows the drag pill"
+        );
+        let e = hacer(&e, Accion::Capa(Capa::Musculo), 2.0);
+        let ps = piezas(&e, T);
+        assert_eq!(
+            el_que_dice(&ps, NO_ES_ACTIVACION, &format!("{modo:?}")).texto,
+            textos::PASTILLA,
+            "{modo:?}"
+        );
+    }
+}
+
+#[test]
+fn the_pill_s_background_is_a_fully_rounded_marino_rectangle_centred_at_348_to_378_pt() {
+    for modo in MODOS {
+        for capa in CAPAS {
+            let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
+            let que = format!("{modo:?} {capa:?}");
+            let f = el_fondo_en(&ps, reparto::PASTILLA, &que);
+            let alto = tam_px(PASTILLA_PT.1);
+            assert!(casi(f.y, y_px(PASTILLA_PT.0), TOL), "{que}: top {} px", f.y);
+            assert!(casi(f.alto, alto, TOL), "{que}: {} px tall", f.alto);
             assert!(
-                alguno_dice(&ps, textos::PASTILLA_COLOR),
-                "{modo:?} at {t} s"
+                casi(f.radio, alto / 2.0, TOL),
+                "{que}: radius {} px",
+                f.radio
+            );
+            assert_eq!(f.relleno, Some(token("monito-marino")), "{que}");
+            assert_eq!(f.borde, Some(token("monito-dial-apagado")), "{que}");
+            assert!(
+                casi(f.x + f.ancho / 2.0, LIENZO.0 / 2.0, TOL),
+                "{que}: centred at {} px",
+                f.x + f.ancho / 2.0
+            );
+            let texto_px = ancho(pastilla_de(capa), Cara::Saira, LECTURA_PT) * ESCALA;
+            assert!(
+                casi(f.ancho, texto_px + 2.0 * tam_px(PASTILLA_RELLENO_PT), TOL),
+                "{que}: {} px wide for a text of {texto_px} px",
+                f.ancho
             );
         }
     }
 }
 
 #[test]
-fn every_layer_says_it_is_not_activation() {
+fn the_pill_s_text_is_saira_16_pt_gris_centred_on_its_background() {
     for modo in MODOS {
         for capa in CAPAS {
-            for k in PROFUNDIDADES {
-                let ps = piezas(&estado(modo, 100.0, capa, k), T);
-                assert!(
-                    alguno_dice(&ps, NO_ES_ACTIVACION),
-                    "{modo:?} {capa:?} k={k}"
-                );
+            let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
+            let que = format!("{modo:?} {capa:?}");
+            let t = el_que_dice(&ps, pastilla_de(capa), &que);
+            assert_eq!(t.cara, Cara::Saira, "{que}");
+            assert_eq!(t.pt.to_bits(), LECTURA_PT.to_bits(), "{que}");
+            assert_eq!(t.color, token("monito-gris"), "{que}");
+            assert_eq!(t.alinea, Align::Center, "{que}");
+            assert!(casi(t.x, LIENZO.0 / 2.0, TOL), "{que}: at x {} px", t.x);
+            assert!(
+                en_franja(t.y, reparto::PASTILLA),
+                "{que}: baseline {} px",
+                t.y
+            );
+            assert!(
+                casi(t.y, y_px(PASTILLA_BASE_PT), tam_px(CASI_PT)),
+                "{que}: baseline {} px, not about {} px",
+                t.y,
+                y_px(PASTILLA_BASE_PT)
+            );
+        }
+    }
+}
+
+#[test]
+fn every_background_comes_before_the_texts_on_it() {
+    for (que, e) in barrido() {
+        let ps = piezas(e, T);
+        for (i, p) in ps.iter().enumerate() {
+            let Some(f) = fondos_de(std::slice::from_ref(p)).pop() else {
+                continue;
+            };
+            for (j, q) in ps.iter().enumerate().take(i) {
+                for t in textos_de(std::slice::from_ref(q)) {
+                    let (izquierda, derecha) = t.extremos();
+                    let encima = f.y <= t.y
+                        && t.y <= f.y + f.alto
+                        && izquierda < f.x + f.ancho
+                        && f.x < derecha;
+                    assert!(
+                        !encima,
+                        "{que}: «{}» (piece {j}) is drawn under its background {f:?} (piece {i})",
+                        t.texto
+                    );
+                }
             }
         }
     }
@@ -637,10 +1044,7 @@ fn the_leg_rows_say_both_legs_in_every_layer_on_their_rows() {
     for modo in MODOS {
         for capa in CAPAS {
             let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
-            for (art, franja) in [
-                (Articulacion::Hip, FILA_CADERA),
-                (Articulacion::Knee, FILA_RODILLA),
-            ] {
+            for (art, franja) in FILAS {
                 let etiqueta = fila(art, capa);
                 let que = format!("{modo:?} {capa:?} {art:?}");
                 let t = el_que_dice(&ps, &etiqueta, &que);
@@ -660,6 +1064,64 @@ fn the_muscle_layer_s_rows_name_the_glute_and_the_quadriceps() {
 }
 
 #[test]
+fn each_row_s_number_is_mono_23_pt_bone_on_the_left_and_one_piece_with_its_unit() {
+    for (que, e) in barrido() {
+        let ps = piezas(e, T);
+        for (art, franja) in FILAS {
+            let n = numero_en(&ps, franja, &format!("{que} {art:?}"));
+            let que = format!("{que} {art:?}: «{}»", n.texto);
+            assert_eq!(n.cara, Cara::Mono, "{que}");
+            assert_eq!(n.pt.to_bits(), CIFRA_PT.to_bits(), "{que}");
+            assert_eq!(n.color, token("bone"), "{que}");
+            assert_eq!(n.alinea, Align::Left, "{que}");
+            assert!(casi(n.x, margen(), TOL), "{que}: at x {} px", n.x);
+            assert!(dice(n.texto, momento(e, T, art), "N·m"), "{que}");
+        }
+    }
+}
+
+#[test]
+fn each_row_s_label_is_mono_14_5_pt_gris_on_the_right() {
+    for (que, e) in barrido() {
+        let ps = piezas(e, T);
+        for (art, _) in FILAS {
+            let que = format!("{que} {art:?}");
+            let l = el_que_dice(&ps, &fila(art, e.capa), &que);
+            assert_eq!(l.cara, Cara::Mono, "{que}");
+            assert_eq!(l.pt.to_bits(), ETIQUETA_PT.to_bits(), "{que}");
+            assert_eq!(l.color, token("monito-gris"), "{que}");
+            assert_eq!(l.alinea, Align::Right, "{que}");
+            assert!(
+                casi(l.x, LIENZO.0 - margen(), TOL),
+                "{que}: at x {} px",
+                l.x
+            );
+        }
+    }
+}
+
+#[test]
+fn each_row_s_number_and_label_sit_above_its_meter_without_touching() {
+    for (que, e) in barrido() {
+        let ps = piezas(e, T);
+        for (art, franja) in FILAS {
+            let que = format!("{que} {art:?}");
+            let n = numero_en(&ps, franja, &que);
+            let l = el_que_dice(&ps, &fila(art, e.capa), &que);
+            let b = barra_en(&ps, franja, &que);
+            assert!(n.y <= b.y + TOL, "{que}: the number under the meter");
+            assert!(l.y <= b.y + TOL, "{que}: the label under the meter");
+            assert!(
+                n.extremos().1 < l.extremos().0,
+                "{que}: «{}» runs into «{}»",
+                n.texto,
+                l.texto
+            );
+        }
+    }
+}
+
+#[test]
 fn the_row_numbers_are_the_served_moments_at_the_drawn_frame() {
     for kg in CARGAS {
         for capa in CAPAS {
@@ -667,10 +1129,7 @@ fn the_row_numbers_are_the_served_moments_at_the_drawn_frame() {
                 let k = f64::from(i) / 8.0;
                 let e = estado(Modo::App, kg, capa, k);
                 let ps = piezas(&e, T);
-                for (art, franja) in [
-                    (Articulacion::Hip, FILA_CADERA),
-                    (Articulacion::Knee, FILA_RODILLA),
-                ] {
+                for (art, franja) in FILAS {
                     let nm = momento(&e, T, art);
                     assert!(
                         muestra_en(&ps, franja, nm, "N·m"),
@@ -692,10 +1151,7 @@ fn the_row_numbers_follow_the_frame_playback_draws() {
     for i in 0..=48 {
         let t = 1.0 + f64::from(i) * 0.05;
         let ps = piezas(&e, t);
-        for (art, franja) in [
-            (Articulacion::Hip, FILA_CADERA),
-            (Articulacion::Knee, FILA_RODILLA),
-        ] {
+        for (art, franja) in FILAS {
             let nm = momento(&e, t, art);
             assert!(
                 muestra_en(&ps, franja, nm, "N·m"),
@@ -711,10 +1167,7 @@ fn the_row_numbers_follow_the_frame_playback_draws() {
 fn the_row_numbers_change_with_depth() {
     let arriba = estado(Modo::App, 100.0, Capa::Musculo, 0.0);
     let fondo = estado(Modo::App, 100.0, Capa::Musculo, 1.0);
-    for (art, franja) in [
-        (Articulacion::Hip, FILA_CADERA),
-        (Articulacion::Knee, FILA_RODILLA),
-    ] {
+    for (art, franja) in FILAS {
         let (a, f) = (momento(&arriba, T, art), momento(&fondo, T, art));
         assert_ne!(cifra(a), cifra(f), "premise: {art:?} moves with depth");
         assert!(
@@ -733,10 +1186,7 @@ fn the_row_numbers_change_with_load() {
         servir(&e, servido::completa(kg), 0.0)
     };
     let (ligera, pesada) = (cargado(50.0), cargado(150.0));
-    for (art, franja) in [
-        (Articulacion::Hip, FILA_CADERA),
-        (Articulacion::Knee, FILA_RODILLA),
-    ] {
+    for (art, franja) in FILAS {
         let (l, p) = (momento(&ligera, T, art), momento(&pesada, T, art));
         assert_ne!(cifra(l), cifra(p), "premise: {art:?} moves with load");
         assert!(muestra_en(&piezas(&ligera, T), franja, l, "N·m"), "{art:?}");
@@ -767,10 +1217,7 @@ fn a_stopped_range_shows_the_numbers_of_its_last_served_frame() {
         "premise: held at the last served frame"
     );
     let ps = piezas(&e, T);
-    for (art, franja) in [
-        (Articulacion::Hip, FILA_CADERA),
-        (Articulacion::Knee, FILA_RODILLA),
-    ] {
+    for (art, franja) in FILAS {
         assert!(
             muestra_en(&ps, franja, momento(&e, T, art), "N·m"),
             "{art:?}: {:?}",
@@ -814,25 +1261,34 @@ fn no_text_says_per_side() {
     }
 }
 
-// ================================================================ AC16 ==
+// ========================================================== AC13, AC16 ==
 
 #[test]
-fn each_row_s_bar_is_its_moment_s_step_on_the_squat_s_scale() {
+fn each_row_s_meter_fills_to_its_moment_over_the_scale_and_in_musculo_takes_its_step() {
     for kg in CARGAS {
         for capa in CAPAS {
             for i in 0..=8 {
                 let k = f64::from(i) / 8.0;
                 let e = estado(Modo::App, kg, capa, k);
                 let ps = piezas(&e, T);
-                for (art, franja) in [
-                    (Articulacion::Hip, FILA_CADERA),
-                    (Articulacion::Knee, FILA_RODILLA),
-                ] {
+                for (art, franja) in FILAS {
                     let que = format!("{kg} kg {capa:?} k={k} {art:?}");
                     let b = barra_en(&ps, franja, &que);
-                    let n = nivel(momento(&e, T, art), ESCALA_NM);
-                    assert_eq!(b.paso, n.paso, "{que}");
-                    assert_eq!(b.fuera, n.fuera_de_escala, "{que}");
+                    let servido = servido_en(&e, T, art);
+                    let escalon = nivel(servido.moment, ESCALA_NM);
+                    assert_eq!(b.fuera, escalon.fuera_de_escala, "{que}");
+                    let parte = (servido.moment.abs() / ESCALA_NM).min(1.0);
+                    let (llena, paso) = match capa {
+                        Capa::Musculo if sostiene_el_opuesto(&servido) => (0.0, Some(0)),
+                        Capa::Musculo => (parte, Some(escalon.paso)),
+                        Capa::Piel | Capa::RayosX => (parte, None),
+                    };
+                    assert!(
+                        casi(b.llena, llena, 1e-12),
+                        "{que}: filled to {}, not {llena}",
+                        b.llena
+                    );
+                    assert_eq!(b.paso, paso, "{que}");
                 }
             }
         }
@@ -840,7 +1296,79 @@ fn each_row_s_bar_is_its_moment_s_step_on_the_squat_s_scale() {
 }
 
 #[test]
-fn the_board_has_one_bar_per_leg_row_and_no_other() {
+fn the_sweep_meets_both_a_joint_the_extensors_hold_and_one_the_flexors_hold_in_musculo() {
+    let mut vistos = (false, false);
+    for k in PROFUNDIDADES {
+        let e = estado(Modo::App, 100.0, Capa::Musculo, k);
+        for (art, _) in FILAS {
+            if sostiene_el_opuesto(&servido_en(&e, T, art)) {
+                vistos.1 = true;
+            } else {
+                vistos.0 = true;
+            }
+        }
+    }
+    assert_eq!(vistos, (true, true), "premise of the meter sweep");
+}
+
+#[test]
+fn every_meter_s_fill_lies_between_0_and_1() {
+    for (que, e) in barrido() {
+        for b in barras_de(&piezas(e, T)) {
+            assert!((0.0..=1.0).contains(&b.llena), "{que}: {b:?}");
+        }
+    }
+}
+
+#[test]
+fn a_flexor_held_hip_in_the_muscle_layer_shows_an_empty_meter_at_step_0_and_its_real_number() {
+    let respuesta = con_momento("hip", "hip_flexors", -300.0);
+    let ps = piezas(&con(&respuesta, Modo::App, 100.0, Capa::Musculo, 1.0), T);
+    let b = barra_en(&ps, FILA_CADERA, "hip");
+    assert_eq!(b.llena.to_bits(), 0.0_f64.to_bits(), "{b:?}");
+    assert_eq!(b.paso, Some(0), "{b:?}");
+    assert!(!b.fuera, "{b:?}");
+    assert!(muestra_en(&ps, FILA_CADERA, 300.0, "N·m"));
+}
+
+#[test]
+fn a_flexor_held_hip_in_skin_and_x_ray_fills_its_meter_to_its_size_without_colour() {
+    let respuesta = con_momento("hip", "hip_flexors", -300.0);
+    for capa in [Capa::Piel, Capa::RayosX] {
+        let ps = piezas(&con(&respuesta, Modo::App, 100.0, capa, 1.0), T);
+        let b = barra_en(&ps, FILA_CADERA, "hip");
+        assert!(casi(b.llena, 300.0 / ESCALA_NM, 1e-12), "{capa:?}: {b:?}");
+        assert_eq!(b.paso, None, "{capa:?}");
+    }
+}
+
+#[test]
+fn the_meter_spans_the_row_between_the_margins_its_top_25_pt_below_the_row_s_top() {
+    for capa in CAPAS {
+        for k in PROFUNDIDADES {
+            let ps = piezas(&estado(Modo::App, 100.0, capa, k), T);
+            for (art, franja) in FILAS {
+                let que = format!("{capa:?} k={k} {art:?}");
+                let b = barra_en(&ps, franja, &que);
+                assert!(!b.fuera, "premise: {que} within the scale");
+                assert!(
+                    casi(b.y, y_px(franja.desde_pt + MEDIDOR_BAJO_FILA_PT), TOL),
+                    "{que}: top {} px",
+                    b.y
+                );
+                assert!(casi(b.x, margen(), TOL), "{que}: from {} px", b.x);
+                assert!(
+                    casi(b.x + b.ancho, LIENZO.0 - margen(), TOL),
+                    "{que}: to {} px",
+                    b.x + b.ancho
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_board_has_one_meter_per_leg_row_and_no_other() {
     for (que, e) in barrido() {
         let ps = piezas(e, T);
         assert_eq!(barras_de(&ps).len(), 2, "{que}");
@@ -850,7 +1378,7 @@ fn the_board_has_one_bar_per_leg_row_and_no_other() {
 }
 
 #[test]
-fn no_bar_is_marked_out_of_scale_within_the_scale() {
+fn no_meter_is_marked_out_of_scale_within_the_scale() {
     for kg in CARGAS {
         for k in PROFUNDIDADES {
             let ps = piezas(&estado(Modo::App, kg, Capa::Musculo, k), T);
@@ -861,7 +1389,7 @@ fn no_bar_is_marked_out_of_scale_within_the_scale() {
 }
 
 #[test]
-fn a_hip_moment_above_the_scale_keeps_its_number_takes_the_top_step_and_is_marked() {
+fn a_hip_moment_above_the_scale_keeps_its_number_fills_its_meter_and_is_marked() {
     let respuesta = con_momento("hip", "hip_extensors", 900.0);
     for capa in CAPAS {
         let ps = piezas(&con(&respuesta, Modo::App, 100.0, capa, 1.0), T);
@@ -871,7 +1399,9 @@ fn a_hip_moment_above_the_scale_keeps_its_number_takes_the_top_step_and_is_marke
             "{capa:?}: clipped to the scale"
         );
         let b = barra_en(&ps, FILA_CADERA, "hip");
-        assert_eq!((b.paso, b.fuera), (PASOS - 1, true), "{capa:?}");
+        let paso = (capa == Capa::Musculo).then_some(PASOS - 1);
+        assert_eq!(b.llena.to_bits(), 1.0_f64.to_bits(), "{capa:?}: {b:?}");
+        assert_eq!((b.paso, b.fuera), (paso, true), "{capa:?}");
         let marca = el_que_dice(&ps, textos::FUERA_DE_ESCALA, &format!("{capa:?}"));
         assert!(en_franja(marca.y, FILA_CADERA), "{capa:?}: {} px", marca.y);
         assert!(!barra_en(&ps, FILA_RODILLA, "knee").fuera, "{capa:?}");
@@ -884,28 +1414,97 @@ fn a_knee_moment_above_the_scale_is_marked_on_the_knee_s_row() {
     let ps = piezas(&con(&respuesta, Modo::App, 100.0, Capa::Musculo, 1.0), T);
     assert!(muestra_en(&ps, FILA_RODILLA, 900.0, "N·m"));
     let b = barra_en(&ps, FILA_RODILLA, "knee");
-    assert_eq!((b.paso, b.fuera), (PASOS - 1, true));
+    assert_eq!(b.llena.to_bits(), 1.0_f64.to_bits(), "{b:?}");
+    assert_eq!((b.paso, b.fuera), (Some(PASOS - 1), true));
     let marca = el_que_dice(&ps, textos::FUERA_DE_ESCALA, "knee");
     assert!(en_franja(marca.y, FILA_RODILLA), "{} px", marca.y);
     assert!(!barra_en(&ps, FILA_CADERA, "hip").fuera);
 }
 
 #[test]
-fn an_over_scale_moment_held_by_the_flexors_is_marked_by_its_size() {
+fn an_over_scale_moment_the_flexors_hold_shows_step_0_in_musculo_and_is_still_marked() {
     let respuesta = con_momento("hip", "hip_flexors", -900.0);
     let ps = piezas(&con(&respuesta, Modo::App, 100.0, Capa::Musculo, 1.0), T);
     assert!(muestra_en(&ps, FILA_CADERA, 900.0, "N·m"));
     let b = barra_en(&ps, FILA_CADERA, "hip");
-    assert_eq!((b.paso, b.fuera), (PASOS - 1, true));
-    assert!(alguno_dice(&ps, textos::FUERA_DE_ESCALA));
+    assert_eq!(b.llena.to_bits(), 0.0_f64.to_bits(), "{b:?}");
+    assert_eq!((b.paso, b.fuera), (Some(0), true), "{b:?}");
+    let marca = el_que_dice(&ps, textos::FUERA_DE_ESCALA, "hip");
+    assert!(en_franja(marca.y, FILA_CADERA), "{} px", marca.y);
 }
 
 #[test]
-fn a_moment_at_the_scale_itself_is_the_top_step_and_not_marked() {
+fn an_over_scale_moment_the_flexors_hold_fills_its_meter_in_skin_and_x_ray() {
+    let respuesta = con_momento("hip", "hip_flexors", -900.0);
+    for capa in [Capa::Piel, Capa::RayosX] {
+        let ps = piezas(&con(&respuesta, Modo::App, 100.0, capa, 1.0), T);
+        let b = barra_en(&ps, FILA_CADERA, "hip");
+        assert_eq!(b.llena.to_bits(), 1.0_f64.to_bits(), "{capa:?}: {b:?}");
+        assert_eq!((b.paso, b.fuera), (None, true), "{capa:?}");
+        assert!(alguno_dice(&ps, textos::FUERA_DE_ESCALA), "{capa:?}");
+    }
+}
+
+#[test]
+fn the_out_of_scale_mark_is_saira_14_5_naranja_on_the_meter_s_line_and_the_meter_starts_after_it() {
+    let respuesta = mutada(|r| {
+        fijar_momento(r, "hip", "hip_extensors", 900.0);
+        fijar_momento(r, "knee", "knee_flexors", -1000.0);
+    });
+    for modo in MODOS {
+        for capa in CAPAS {
+            let ps = piezas(&con(&respuesta, modo, 100.0, capa, 1.0), T);
+            let marcas: Vec<Txt<'_>> = textos_de(&ps)
+                .into_iter()
+                .filter(|t| t.texto == textos::FUERA_DE_ESCALA)
+                .collect();
+            assert_eq!(marcas.len(), 2, "{modo:?} {capa:?}: {marcas:?}");
+            for (art, franja) in FILAS {
+                let que = format!("{modo:?} {capa:?} {art:?}");
+                let b = barra_en(&ps, franja, &que);
+                let m = marcas
+                    .iter()
+                    .find(|t| en_franja(t.y, franja))
+                    .unwrap_or_else(|| panic!("{que}: no mark in its row"));
+                assert_eq!(m.cara, Cara::Saira, "{que}");
+                assert_eq!(m.pt.to_bits(), ETIQUETA_PT.to_bits(), "{que}");
+                assert_eq!(m.color, token("monito-naranja"), "{que}");
+                assert_eq!(m.alinea, Align::Left, "{que}");
+                assert!(casi(m.x, margen(), TOL), "{que}: at x {} px", m.x);
+                assert!(
+                    casi(m.y, b.y + tam_px(VIA_ALTO_PT), TOL),
+                    "{que}: baseline {} px, the track's bottom {} px",
+                    m.y,
+                    b.y + tam_px(VIA_ALTO_PT)
+                );
+                assert!(
+                    casi(b.y, y_px(franja.desde_pt + MEDIDOR_BAJO_FILA_PT), TOL),
+                    "{que}: the meter's top {} px",
+                    b.y
+                );
+                assert!(
+                    b.x >= m.extremos().1 - TOL,
+                    "{que}: the meter starts at {} px, under the mark ending at {} px",
+                    b.x,
+                    m.extremos().1
+                );
+                assert!(
+                    casi(b.x + b.ancho, LIENZO.0 - margen(), TOL),
+                    "{que}: the meter ends at {} px",
+                    b.x + b.ancho
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_moment_at_the_scale_itself_fills_its_meter_at_the_top_step_and_is_not_marked() {
     let respuesta = con_momento("hip", "hip_extensors", ESCALA_NM);
     let ps = piezas(&con(&respuesta, Modo::App, 100.0, Capa::Musculo, 1.0), T);
     let b = barra_en(&ps, FILA_CADERA, "hip");
-    assert_eq!((b.paso, b.fuera), (PASOS - 1, false));
+    assert_eq!(b.llena.to_bits(), 1.0_f64.to_bits(), "{b:?}");
+    assert_eq!((b.paso, b.fuera), (Some(PASOS - 1), false));
     assert!(!alguno_dice(&ps, textos::FUERA_DE_ESCALA));
 }
 
@@ -985,17 +1584,20 @@ fn the_compact_line_does_not_repeat_the_coloured_rows() {
 }
 
 #[test]
-fn the_compact_line_lies_in_its_band_at_read_size() {
+fn the_compact_line_lies_in_its_band_in_saira_16_pt_gris() {
     for capa in CAPAS {
         for k in PROFUNDIDADES {
             let ps = piezas(&estado(Modo::App, 100.0, capa, k), T);
-            let linea = el_que_dice(&ps, SIN_COLOR_TXT, &format!("{capa:?} k={k}"));
+            let que = format!("{capa:?} k={k}");
+            let linea = el_que_dice(&ps, SIN_COLOR_TXT, &que);
             assert!(
                 en_franja(linea.y, SIN_COLOR),
-                "{capa:?} k={k}: baseline {} px not in {SIN_COLOR:?}",
+                "{que}: baseline {} px not in {SIN_COLOR:?}",
                 linea.y
             );
-            assert!(linea.pt >= LECTURA_PT, "{capa:?} k={k}: {} pt", linea.pt);
+            assert_eq!(linea.cara, Cara::Saira, "{que}");
+            assert_eq!(linea.pt.to_bits(), LECTURA_PT.to_bits(), "{que}");
+            assert_eq!(linea.color, token("monito-gris"), "{que}");
         }
     }
 }
@@ -1057,19 +1659,85 @@ fn the_reel_has_no_compact_line() {
 // ================================================================ AC17 ==
 
 #[test]
-fn the_legend_is_the_scale_and_the_provenance_on_their_band() {
+fn the_legend_is_the_scale_and_calculated_in_mono_14_5_gris_on_its_band() {
     for modo in MODOS {
         for capa in CAPAS {
             let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
             let que = format!("{modo:?} {capa:?}");
-            for aguja in [textos::escala(ESCALA_NM), textos::PROCEDENCIA.to_owned()] {
-                let t = el_que_dice(&ps, &aguja, &que);
-                assert!(
-                    en_franja(t.y, ESCALA_Y_PROCEDENCIA),
-                    "{que}: «{aguja}» at {} px",
-                    t.y
-                );
-            }
+            let leyenda = textos::leyenda(ESCALA_NM);
+            let t = el_que_dice(&ps, &leyenda, &que);
+            assert_eq!(t.texto, leyenda, "{que}");
+            assert_eq!(t.cara, Cara::Mono, "{que}");
+            assert_eq!(t.pt.to_bits(), ETIQUETA_PT.to_bits(), "{que}");
+            assert_eq!(t.color, token("monito-gris"), "{que}");
+            assert_eq!(t.alinea, Align::Left, "{que}");
+            assert!(en_franja(t.y, ESCALA_Y_PROCEDENCIA), "{que}: {} px", t.y);
+            assert!(
+                casi(t.y, y_px(LEYENDA_BASE_PT), TOL),
+                "{que}: baseline {} px, not {} px",
+                t.y,
+                y_px(LEYENDA_BASE_PT)
+            );
+        }
+    }
+}
+
+#[test]
+fn the_long_provenance_label_is_not_on_the_board() {
+    for (que, e) in barrido() {
+        assert!(
+            !alguno_dice(&piezas(e, T), textos::PROCEDENCIA),
+            "{que}: it heads the sheet (69-f2b)"
+        );
+    }
+}
+
+#[test]
+fn the_muscle_layer_s_legend_opens_with_the_five_step_key() {
+    for modo in MODOS {
+        let ps = piezas(&estado(modo, 100.0, Capa::Musculo, 1.0), T);
+        let mut clave = fondos_en(&ps, ESCALA_Y_PROCEDENCIA);
+        assert_eq!(clave.len(), usize::from(PASOS), "{modo:?}: {clave:?}");
+        clave.sort_by(|a, b| a.x.total_cmp(&b.x));
+        let (arriba, ancho_total, alto) =
+            (y_px(CLAVE_PT.0), tam_px(CLAVE_PT.1), tam_px(CLAVE_PT.2));
+        let mut x = margen();
+        for (i, f) in clave.iter().enumerate() {
+            let que = format!("{modo:?} swatch {i}");
+            assert!(casi(f.x, x, TOL), "{que}: from {} px, not {x} px", f.x);
+            assert!(casi(f.y, arriba, TOL), "{que}: top {} px", f.y);
+            assert!(casi(f.alto, alto, TOL), "{que}: {} px tall", f.alto);
+            #[allow(clippy::cast_possible_truncation)]
+            let paso = i as u8;
+            assert_eq!(f.relleno, Some(color_de_paso(paso)), "{que}");
+            x += f.ancho;
+        }
+        assert!(
+            casi(x, margen() + ancho_total, TOL),
+            "{modo:?}: the key ends at {x} px, not {} px",
+            margen() + ancho_total
+        );
+        let t = el_que_dice(&ps, &textos::leyenda(ESCALA_NM), &format!("{modo:?}"));
+        assert!(
+            t.x >= x - TOL,
+            "{modo:?}: the legend at {} px starts inside the key",
+            t.x
+        );
+    }
+}
+
+#[test]
+fn skin_and_x_ray_have_no_key_and_their_legend_starts_at_the_margin() {
+    for modo in MODOS {
+        for capa in [Capa::Piel, Capa::RayosX] {
+            let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
+            let que = format!("{modo:?} {capa:?}");
+            assert!(
+                fondos_en(&ps, ESCALA_Y_PROCEDENCIA).is_empty(),
+                "{que}: a colour key without colour"
+            );
+            let t = el_que_dice(&ps, &textos::leyenda(ESCALA_NM), &que);
+            assert!(casi(t.x, margen(), TOL), "{que}: at x {} px", t.x);
         }
     }
 }
@@ -1085,18 +1753,105 @@ fn trabajo_100() -> f64 {
 }
 
 #[test]
-fn the_app_shows_the_served_work_in_its_app_only_band_below_the_compact_line() {
+fn the_app_s_work_card_lies_at_656_to_714_pt_between_the_margins_above_the_compact_line() {
+    for capa in CAPAS {
+        for k in PROFUNDIDADES {
+            let ps = piezas(&estado(Modo::App, 100.0, capa, k), T);
+            let que = format!("{capa:?} k={k}");
+            let f = el_fondo_en(&ps, SOLO_APP, &que);
+            assert!(casi(f.y, y_px(TARJETA_PT.0), TOL), "{que}: top {} px", f.y);
+            assert!(
+                casi(f.y + f.alto, y_px(TARJETA_PT.1), TOL),
+                "{que}: foot {} px",
+                f.y + f.alto
+            );
+            assert!(casi(f.x, margen(), TOL), "{que}: from {} px", f.x);
+            assert!(
+                casi(f.x + f.ancho, LIENZO.0 - margen(), TOL),
+                "{que}: to {} px",
+                f.x + f.ancho
+            );
+            assert!(
+                casi(f.radio, tam_px(TARJETA_PT.2), TOL),
+                "{que}: radius {} px",
+                f.radio
+            );
+            assert_eq!(f.relleno, None, "{que}");
+            assert_eq!(f.borde, Some(token("monito-dial-apagado")), "{que}");
+            assert!(
+                f.y + f.alto <= y_px(SIN_COLOR.desde_pt) + TOL,
+                "{que}: the card reaches the compact line's band"
+            );
+            let linea = el_que_dice(&ps, SIN_COLOR_TXT, &que);
+            assert!(
+                linea.y > f.y + f.alto,
+                "{que}: the compact line at {} px is not below the card",
+                linea.y
+            );
+        }
+    }
+}
+
+#[test]
+fn the_work_card_says_its_title_and_note_on_the_left_in_gris() {
+    let ps = piezas(&estado(Modo::App, 100.0, Capa::Musculo, 1.0), T);
+    let izquierda = margen() + tam_px(TARJETA_PT.3);
+    for (aguja, cara, base) in [
+        (textos::TRABAJO, Cara::Mono, TARJETA_BASES_PT.0),
+        (textos::TRABAJO_NOTA, Cara::Saira, TARJETA_BASES_PT.1),
+    ] {
+        let t = el_que_dice(&ps, aguja, aguja);
+        assert_eq!(t.texto, aguja);
+        assert_eq!(t.cara, cara, "{aguja}");
+        assert_eq!(t.pt.to_bits(), ETIQUETA_PT.to_bits(), "{aguja}");
+        assert_eq!(t.color, token("monito-gris"), "{aguja}");
+        assert_eq!(t.alinea, Align::Left, "{aguja}");
+        assert!(casi(t.x, izquierda, TOL), "{aguja}: at x {} px", t.x);
+        assert!(
+            casi(t.y, y_px(base), tam_px(CASI_PT)),
+            "{aguja}: baseline {} px, not about {} px",
+            t.y,
+            y_px(base)
+        );
+    }
+}
+
+#[test]
+fn the_work_card_s_number_is_mono_28_pt_bone_right_aligned_inside_the_card() {
+    let ps = piezas(&estado(Modo::App, 100.0, Capa::Musculo, 1.0), T);
+    let n = el_que_dice(&ps, &format!("{FINO}J"), "the work");
+    assert_eq!(n.texto, con_unidad(&cifra(trabajo_100()), "J"));
+    assert_eq!(n.cara, Cara::Mono);
+    assert_eq!(n.pt.to_bits(), TARJETA_CIFRA_PT.to_bits());
+    assert_eq!(n.color, token("bone"));
+    assert_eq!(n.alinea, Align::Right);
+    assert!(
+        casi(n.x, LIENZO.0 - margen() - tam_px(TARJETA_PT.3), TOL),
+        "at x {} px",
+        n.x
+    );
+    assert!(
+        y_px(TARJETA_PT.0) < n.y && n.y < y_px(TARJETA_PT.1),
+        "baseline {} px outside the card",
+        n.y
+    );
+    for aguja in [textos::TRABAJO, textos::TRABAJO_NOTA] {
+        let t = el_que_dice(&ps, aguja, aguja);
+        assert!(
+            t.extremos().1 < n.extremos().0,
+            "«{aguja}» runs into the number"
+        );
+    }
+}
+
+#[test]
+fn the_app_shows_the_served_work_in_its_app_only_band() {
     for capa in CAPAS {
         for k in PROFUNDIDADES {
             let ps = piezas(&estado(Modo::App, 100.0, capa, k), T);
             let que = format!("{capa:?} k={k}");
             let linea = el_que_dice(&ps, textos::TRABAJO, &que);
             assert!(en_franja(linea.y, SOLO_APP), "{que}: {} px", linea.y);
-            assert!(
-                linea.y > y_px(SIN_COLOR.hasta_pt),
-                "{que}: the work line at {} px is not below the compact line",
-                linea.y
-            );
             assert!(
                 muestra_en(&ps, SOLO_APP, trabajo_100(), "J"),
                 "{que}: {} not in {:?}",
@@ -1119,11 +1874,13 @@ fn the_work_shown_is_the_served_number() {
 }
 
 #[test]
-fn no_work_line_at_0_kg() {
+fn no_work_card_at_0_kg() {
     assert_eq!(completa(0.0).rango.work_j, None, "premise: none served");
     for capa in CAPAS {
         let ps = piezas(&estado(Modo::App, 0.0, capa, 1.0), T);
         assert!(!alguno_dice(&ps, "TRABAJO"), "{capa:?}");
+        assert!(!alguno_dice(&ps, textos::TRABAJO_NOTA), "{capa:?}");
+        assert!(fondos_en(&ps, SOLO_APP).is_empty(), "{capa:?}: a card");
         assert!(
             textos_de(&ps)
                 .iter()
@@ -1134,10 +1891,12 @@ fn no_work_line_at_0_kg() {
 }
 
 #[test]
-fn no_work_line_when_none_is_served() {
+fn no_work_card_when_none_is_served() {
     let respuesta = mutada(|r| r["work_j"] = Value::Null);
     let ps = piezas(&con(&respuesta, Modo::App, 100.0, Capa::Musculo, 1.0), T);
     assert!(!alguno_dice(&ps, "TRABAJO"));
+    assert!(!alguno_dice(&ps, textos::TRABAJO_NOTA));
+    assert!(fondos_en(&ps, SOLO_APP).is_empty(), "a card");
     assert!(!muestra_en(&ps, SOLO_APP, trabajo_100(), "J"));
 }
 
@@ -1147,6 +1906,8 @@ fn the_reel_never_shows_the_work() {
         for k in PROFUNDIDADES {
             let ps = piezas(&estado(Modo::Reel, 100.0, capa, k), T);
             assert!(!alguno_dice(&ps, "TRABAJO"), "{capa:?} k={k}");
+            assert!(!alguno_dice(&ps, textos::TRABAJO_NOTA), "{capa:?} k={k}");
+            assert!(fondos_en(&ps, SOLO_APP).is_empty(), "{capa:?} k={k}");
             assert!(
                 textos_de(&ps)
                     .iter()
@@ -1210,6 +1971,7 @@ fn the_clinical_scan_catches_every_word_whatever_its_case_and_accents() {
 fn no_fixed_string_says_anything_clinical() {
     let mut cadenas = todos();
     cadenas.push(textos::escala(ESCALA_NM));
+    cadenas.push(textos::leyenda(ESCALA_NM));
     assert!(!cadenas.is_empty());
     for s in cadenas {
         assert_eq!(clinica(&s), None, "«{s}»");
@@ -1245,6 +2007,10 @@ fn every_text_on_the_board_without_a_number_is_a_listed_string() {
 
 #[test]
 fn every_piece_lies_in_a_band_of_the_readme() {
+    let encabezado = Franja {
+        desde_pt: ENCABEZADO_CAJA_PT.0,
+        hasta_pt: ENCABEZADO_CAJA_PT.1,
+    };
     for (que, e) in barrido() {
         let mut franjas = vec![
             FILA_CADERA,
@@ -1256,28 +2022,49 @@ fn every_piece_lies_in_a_band_of_the_readme() {
             franjas.push(SOLO_APP);
         }
         for p in piezas(e, T) {
-            let y = y_de(&p);
-            let en_encabezado = (y - y_px(ENCABEZADO_PT)).abs() < TOL;
-            assert!(
-                en_encabezado || franjas.iter().any(|&f| en_franja(y, f)),
-                "{que}: {p:?} at {y} px lies in no band"
-            );
+            let dentro = match &p {
+                Pieza::Texto { y_px: y, .. } => {
+                    en_franja(*y, encabezado) || franjas.iter().any(|&f| en_franja(*y, f))
+                }
+                Pieza::Barra { y_px: y, .. } => [FILA_CADERA, FILA_RODILLA]
+                    .iter()
+                    .any(|&f| en_franja(*y, f) && en_franja(y + tam_px(VIA_ALTO_PT), f)),
+                Pieza::Fondo {
+                    y_px: y, alto_px, ..
+                } => franjas
+                    .iter()
+                    .any(|&f| en_franja(*y, f) && en_franja(y + alto_px, f)),
+            };
+            assert!(dentro, "{que}: {p:?} lies in no band");
         }
     }
 }
 
 #[test]
-fn the_pill_lies_in_the_pill_band() {
-    for modo in MODOS {
-        for capa in CAPAS {
-            let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
-            let t = el_que_dice(&ps, NO_ES_ACTIVACION, &format!("{modo:?} {capa:?}"));
-            assert!(
-                en_franja(t.y, reparto::PASTILLA),
-                "{modo:?} {capa:?}: {} px",
-                t.y
-            );
-        }
+fn the_board_s_backgrounds_are_the_pill_the_key_and_the_work_card() {
+    for (que, e) in barrido() {
+        let ps = piezas(e, T);
+        let pastilla = fondos_en(&ps, reparto::PASTILLA).len();
+        let clave = fondos_en(&ps, ESCALA_Y_PROCEDENCIA).len();
+        let tarjeta = fondos_en(&ps, SOLO_APP).len();
+        assert_eq!(pastilla, 1, "{que}: the pill");
+        let pasos = if e.capa == Capa::Musculo {
+            usize::from(PASOS)
+        } else {
+            0
+        };
+        assert_eq!(clave, pasos, "{que}: the key");
+        let con_trabajo = e.modo == Modo::App
+            && e.lugar
+                .vigente
+                .as_deref()
+                .is_some_and(|r| r.rango.work_j.is_some());
+        assert_eq!(tarjeta, usize::from(con_trabajo), "{que}: the work card");
+        assert_eq!(
+            fondos_de(&ps).len(),
+            pastilla + clave + tarjeta,
+            "{que}: a background outside its band"
+        );
     }
 }
 
@@ -1287,9 +2074,9 @@ fn every_text_is_at_least_label_size_and_read_text_at_least_16_pt() {
         for t in textos_de(&piezas(e, T)) {
             assert!(t.pt >= ETIQUETA_PT, "{que}: «{}» at {} pt", t.texto, t.pt);
             let en_fila = en_franja(t.y, FILA_CADERA) || en_franja(t.y, FILA_RODILLA);
-            let se_lee = t.texto.contains(NO_ES_ACTIVACION)
+            let se_lee = t.texto == textos::ARRASTRA
+                || t.texto.contains(NO_ES_ACTIVACION)
                 || t.texto.contains(SIN_COLOR_TXT)
-                || t.texto.contains(textos::TRABAJO)
                 || t.texto.contains(&format!("{FINO}J"))
                 || (en_fila && t.texto.contains("N·m"));
             if se_lee {
@@ -1339,17 +2126,28 @@ fn every_number_has_a_thin_space_before_its_unit() {
 fn every_text_fits_the_canvas_s_width() {
     for (que, e) in barrido() {
         for t in textos_de(&piezas(e, T)) {
-            let ancho_px = ancho(t.texto, t.cara, t.pt) * ESCALA;
-            let izquierda = match t.alinea {
-                Align::Left => t.x,
-                Align::Center => t.x - ancho_px / 2.0,
-                Align::Right => t.x - ancho_px,
-            };
+            let (izquierda, derecha) = t.extremos();
             assert!(
-                izquierda >= -TOL && izquierda + ancho_px <= LIENZO.0 + TOL,
-                "{que}: «{}» spans {izquierda:.1}–{:.1} px",
-                t.texto,
-                izquierda + ancho_px
+                izquierda >= -TOL && derecha <= LIENZO.0 + TOL,
+                "{que}: «{}» spans {izquierda:.1}–{derecha:.1} px",
+                t.texto
+            );
+        }
+    }
+}
+
+#[test]
+fn every_text_but_the_compact_line_lies_between_the_margins() {
+    for (que, e) in barrido() {
+        for t in textos_de(&piezas(e, T)) {
+            if t.texto.contains(SIN_COLOR_TXT) {
+                continue;
+            }
+            let (izquierda, derecha) = t.extremos();
+            assert!(
+                izquierda >= margen() - TOL && derecha <= LIENZO.0 - margen() + TOL,
+                "{que}: «{}» spans {izquierda:.1}–{derecha:.1} px",
+                t.texto
             );
         }
     }
@@ -1359,11 +2157,27 @@ fn every_text_fits_the_canvas_s_width() {
 fn every_text_is_drawn_in_a_solid_palette_token() {
     for (que, e) in barrido() {
         for t in textos_de(&piezas(e, T)) {
+            assert!(es_token(t.color), "{que}: «{}» in {:?}", t.texto, t.color);
+        }
+    }
+}
+
+#[test]
+fn every_background_but_the_key_is_filled_and_bordered_in_solid_palette_tokens() {
+    for (que, e) in barrido() {
+        let ps = piezas(e, T);
+        for f in fondos_de(&ps) {
+            if fondo_en(&f, ESCALA_Y_PROCEDENCIA) {
+                // The key's swatches are the meter's step colours, checked
+                // against them in `the_muscle_layer_s_legend_opens_with_the_five_step_key`.
+                continue;
+            }
+            for c in [f.relleno, f.borde].into_iter().flatten() {
+                assert!(es_token(c), "{que}: {f:?} in {c:?}");
+            }
             assert!(
-                tokens::TODOS.iter().any(|&(_, c)| c == t.color),
-                "{que}: «{}» in {:?}",
-                t.texto,
-                t.color
+                f.relleno.is_some() || f.borde.is_some(),
+                "{que}: an invisible background {f:?}"
             );
         }
     }
@@ -1401,7 +2215,10 @@ fn in_app_mode_the_board_lies_within_the_app_s_canvas() {
 fn the_app_s_board_reaches_below_the_reel_s_canvas_only_in_its_app_only_band() {
     let ps = piezas(&estado(Modo::App, 100.0, Capa::Musculo, 1.0), T);
     let abajo: Vec<&Pieza> = ps.iter().filter(|p| y_de(p) >= LIMITE_REEL_PX).collect();
-    assert!(!abajo.is_empty(), "premise: the work and compact lines");
+    assert!(
+        !abajo.is_empty(),
+        "premise: the work card and the compact line"
+    );
     for p in abajo {
         assert!(en_franja(y_de(p), SOLO_APP), "{p:?}");
     }
@@ -1542,90 +2359,230 @@ fn several_pieces_are_drawn_in_order_one_after_another() {
         cara: Cara::Mono,
         pt: TABLERO_PT,
         x_px: 60.0,
-        y_px: y_px(ENCABEZADO_PT),
+        y_px: y_px(457.0),
         alinea: Align::Left,
-        color: token("monito-blanco"),
+        color: token("bone"),
     };
     let b = Pieza::Barra {
         x_px: 60.0,
-        y_px: y_px(FILA_CADERA.desde_pt) + 20.0,
-        paso: 2,
+        y_px: y_px(FILA_CADERA.desde_pt + MEDIDOR_BAJO_FILA_PT),
+        ancho_px: 900.0,
+        llena: 0.4,
+        paso: Some(2),
         fuera_de_escala: false,
+    };
+    let c = Pieza::Fondo {
+        x_px: 400.0,
+        y_px: y_px(PASTILLA_PT.0),
+        ancho_px: 280.0,
+        alto_px: tam_px(PASTILLA_PT.1),
+        radio_px: tam_px(PASTILLA_PT.1) / 2.0,
+        relleno: Some(token("monito-marino")),
+        borde: Some(token("monito-dial-apagado")),
     };
     let mut juntos = dibujar(std::slice::from_ref(&a));
     juntos.extend(dibujar(std::slice::from_ref(&b)));
-    assert_eq!(dibujar(&[a, b]), juntos);
+    juntos.extend(dibujar(std::slice::from_ref(&c)));
+    assert_eq!(dibujar(&[a, b, c]), juntos);
 }
 
 #[test]
-fn a_bar_is_five_filled_swatches_that_start_at_its_top() {
-    let top = 1300.0;
-    for paso in 0..PASOS {
-        let prims = dibujar(&[Pieza::Barra {
-            x_px: 300.0,
-            y_px: top,
-            paso,
-            fuera_de_escala: false,
-        }]);
-        assert_eq!(prims.len(), usize::from(PASOS), "step {paso}");
-        for p in &prims {
-            relleno(p);
-        }
-        let ys: Vec<f64> = puntos(&prims).iter().map(|&q| px(q).1).collect();
-        let arriba = ys.iter().copied().fold(f64::INFINITY, f64::min);
+fn a_meter_draws_its_track_in_ash_dim_its_fill_and_last_its_marker_in_bone() {
+    for paso in [None, Some(0), Some(2), Some(PASOS - 1)] {
+        let prims = dibujar(&[medidor_pieza(0.5, paso)]);
+        assert_eq!(prims.len(), 3, "{paso:?}: track, fill, marker");
+        let p = partes(0.5, paso);
+        assert_eq!(p.via.color, token("ash-dim"), "{paso:?}");
+        assert_eq!(p.marca.color, token("bone"), "{paso:?}");
+        let lleno = p.relleno.expect("a half-full meter has a fill");
         assert!(
-            (arriba - top).abs() < 1e-6,
-            "step {paso}: top at {arriba} px"
-        );
-        let xs: Vec<f64> = puntos(&prims).iter().map(|&q| px(q).0).collect();
-        let izquierda = xs.iter().copied().fold(f64::INFINITY, f64::min);
-        assert!(
-            izquierda >= 300.0 - 1e-6,
-            "step {paso}: starts at {izquierda} px"
+            p.via.orden < lleno.orden && lleno.orden < p.marca.orden,
+            "{paso:?}: drawn track, fill, marker, not {p:?}"
         );
     }
 }
 
 #[test]
-fn a_bar_lights_its_swatches_up_to_its_step_from_monito_musculo_to_monito_naranja() {
-    let encendidas = muestras(PASOS - 1, false);
-    let apagada = muestras(0, false)[usize::from(PASOS) - 1];
-    assert_eq!(encendidas.len(), usize::from(PASOS));
-    assert_eq!(encendidas[0], token("monito-musculo"), "the first step");
+fn an_empty_meter_draws_its_track_and_its_marker_and_no_fill() {
+    for paso in [None, Some(0)] {
+        let prims = dibujar(&[medidor_pieza(0.0, paso)]);
+        assert_eq!(prims.len(), 2, "{paso:?}: track and marker");
+        let p = partes(0.0, paso);
+        assert!(p.relleno.is_none(), "{paso:?}");
+        assert!(
+            p.via.orden < p.marca.orden,
+            "{paso:?}: the marker over the track"
+        );
+    }
+}
+
+#[test]
+fn a_meter_s_track_is_its_width_and_11_pt_tall_from_its_top() {
+    let (x, y, w) = MEDIDOR_PX;
+    for llena in [0.0, 0.3, 1.0] {
+        let p = partes(llena, Some(1));
+        assert!(
+            p.via.caja.es(x, y, w, tam_px(VIA_ALTO_PT)),
+            "llena {llena}: track {:?}",
+            p.via.caja
+        );
+    }
+}
+
+#[test]
+fn a_meter_s_fill_covers_its_share_of_the_track() {
+    let (x, y, w) = MEDIDOR_PX;
+    for llena in [0.05, 0.3, 0.5, 0.89, 1.0] {
+        let lleno = partes(llena, None)
+            .relleno
+            .unwrap_or_else(|| panic!("llena {llena}: a fill"));
+        assert!(
+            lleno.caja.es(x, y, w * llena, tam_px(VIA_ALTO_PT)),
+            "llena {llena}: fill {:?}",
+            lleno.caja
+        );
+    }
+}
+
+#[test]
+fn a_meter_s_marker_is_2_by_17_pt_from_3_pt_above_the_track_at_the_fill_s_end() {
+    let (x, y, w) = MEDIDOR_PX;
+    for llena in [0.0, 0.25, 0.5, 1.0] {
+        let m = partes(llena, Some(3)).marca.caja;
+        let fin = x + w * llena;
+        assert!(
+            casi(m.ancho(), tam_px(MARCA_PT.0), TOL_DIBUJO),
+            "llena {llena}: {} px wide",
+            m.ancho()
+        );
+        assert!(
+            casi(m.alto(), tam_px(MARCA_PT.1), TOL_DIBUJO),
+            "llena {llena}: {} px tall",
+            m.alto()
+        );
+        assert!(
+            casi(m.y0, y - tam_px(MARCA_PT.2), TOL_DIBUJO),
+            "llena {llena}: top {} px",
+            m.y0
+        );
+        assert!(
+            m.x0 - TOL_DIBUJO <= fin && fin <= m.x1 + TOL_DIBUJO,
+            "llena {llena}: the marker {m:?} misses the fill's end {fin} px"
+        );
+    }
+}
+
+#[test]
+fn a_meter_s_fill_is_its_step_s_colour_from_monito_musculo_to_monito_naranja() {
+    assert_eq!(color_de_paso(0), token("monito-musculo"), "step 0");
     assert_eq!(
-        encendidas[usize::from(PASOS) - 1],
+        color_de_paso(PASOS - 1),
         token("monito-naranja"),
         "the top step"
     );
-    for c in &encendidas {
-        assert_ne!(*c, apagada, "a lit swatch in the unlit colour");
+    for paso in 1..PASOS {
+        assert_ne!(color_de_paso(paso - 1), color_de_paso(paso), "step {paso}");
     }
     for paso in 0..PASOS {
-        let colores = muestras(paso, false);
-        for (i, c) in colores.iter().enumerate() {
-            let esperado = if i <= usize::from(paso) {
-                encendidas[i]
-            } else {
-                apagada
-            };
-            assert_eq!(*c, esperado, "step {paso}, swatch {i}");
+        let c = color_de_paso(paso);
+        assert_ne!(c, token("ash-dim"), "step {paso}: the track's colour");
+        assert_ne!(c, token("bone"), "step {paso}: the uncoloured fill");
+    }
+}
+
+#[test]
+fn a_meter_without_a_step_fills_in_bone() {
+    for llena in [0.1, 0.5, 1.0] {
+        let lleno = partes(llena, None)
+            .relleno
+            .unwrap_or_else(|| panic!("llena {llena}: a fill"));
+        assert_eq!(lleno.color, token("bone"), "llena {llena}");
+    }
+}
+
+#[test]
+fn the_out_of_scale_flag_does_not_change_how_a_meter_is_drawn() {
+    let con_bandera = |fuera_de_escala| {
+        dibujar(&[Pieza::Barra {
+            x_px: MEDIDOR_PX.0,
+            y_px: MEDIDOR_PX.1,
+            ancho_px: MEDIDOR_PX.2,
+            llena: 1.0,
+            paso: Some(PASOS - 1),
+            fuera_de_escala,
+        }])
+    };
+    assert_eq!(con_bandera(true), con_bandera(false));
+}
+
+/// A background piece at the pill's place, with `relleno` and `borde`.
+fn fondo_pieza(radio_px: f64, relleno: Option<Rgb>, borde: Option<Rgb>) -> Pieza {
+    Pieza::Fondo {
+        x_px: 400.0,
+        y_px: 1200.0,
+        ancho_px: 280.0,
+        alto_px: 83.0,
+        radio_px,
+        relleno,
+        borde,
+    }
+}
+
+#[test]
+fn a_background_draws_one_path_filled_in_its_fill_and_stroked_in_its_border() {
+    let (marino, dial) = (token("monito-marino"), token("monito-dial-apagado"));
+    for (relleno, borde) in [
+        (Some(marino), Some(dial)),
+        (Some(marino), None),
+        (None, Some(dial)),
+    ] {
+        let que = format!("{relleno:?} {borde:?}");
+        let prims = dibujar(&[fondo_pieza(41.5, relleno, borde)]);
+        let [Prim2::Path { style, .. }] = prims.as_slice() else {
+            panic!("{que}: one path, not {prims:?}");
+        };
+        match relleno {
+            Some(c) => assert_eq!(
+                style.fill,
+                Some(Fill {
+                    paint: Paint::Flat(c),
+                    alpha: 1.0
+                }),
+                "{que}"
+            ),
+            None => assert_eq!(style.fill, None, "{que}"),
+        }
+        match borde {
+            Some(c) => {
+                assert_eq!(style.stroke, c, "{que}");
+                assert!(style.width > 0.0, "{que}: a border of width 0");
+                assert!(casi(style.alpha, 1.0, 0.0), "{que}: a translucent border");
+            }
+            None => assert_eq!(style.width.to_bits(), 0.0_f64.to_bits(), "{que}"),
         }
     }
 }
 
 #[test]
-fn each_step_draws_a_different_bar() {
-    for paso in 1..PASOS {
-        assert_ne!(muestras(paso - 1, false), muestras(paso, false), "{paso}");
+fn a_background_s_path_spans_its_box() {
+    for radio in [0.0, 14.0, 41.5] {
+        let prims = dibujar(&[fondo_pieza(radio, Some(token("monito-marino")), None)]);
+        let c = caja(&prims);
+        assert!(c.es(400.0, 1200.0, 280.0, 83.0), "radius {radio}: {c:?}");
     }
 }
 
 #[test]
-fn an_over_scale_bar_lights_every_swatch() {
-    let colores = muestras(PASOS - 1, true);
-    assert!(colores.len() >= usize::from(PASOS));
-    let encendidas = muestras(PASOS - 1, false);
-    for (i, c) in encendidas.iter().enumerate() {
-        assert!(colores.contains(c), "swatch {i} is not lit");
-    }
+fn a_rounded_background_rounds_its_corners() {
+    let tiene_curva = |radio| {
+        let prims = dibujar(&[fondo_pieza(radio, Some(token("monito-marino")), None)]);
+        prims.iter().any(|p| match p {
+            Prim2::Path { subpaths, .. } => subpaths
+                .iter()
+                .any(|s| s.segs.iter().any(|g| matches!(g, Seg::Cubic(..)))),
+            _ => false,
+        })
+    };
+    assert!(tiene_curva(41.5), "a pill without round ends");
+    assert!(tiene_curva(14.0), "a card without round corners");
 }

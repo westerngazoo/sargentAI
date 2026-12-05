@@ -3,9 +3,9 @@
 //! 1080 × 1920 px, the app on 1080 × 2215 px, its app-only band below the
 //! reel's 1920 px (`reparto::px` maps image units from the top of either).
 //! The compact line of the uncoloured moments is app-only (owner,
-//! 2026-12-04): its band, `reparto::SIN_COLOR`, lies inside `SOLO_APP`, with
-//! room below it for the work line. Its exact pt are the owner's to set:
-//! tested here against the other bands, never as literals.
+//! 2026-12-04): its band, `reparto::SIN_COLOR`, lies inside `SOLO_APP` at
+//! 722–738 pt, under the mockup's playback row (600–644 pt) and work card
+//! (656–714 pt) (§2.11a, owner, 2026-12-05).
 
 // The layout is constants: these tests pin them, so their assertions are
 // constant by design.
@@ -51,6 +51,16 @@ fn the_app_s_canvas_holds_its_app_only_band() {
     );
 }
 
+/// The work card's foot, pt (SPEC-0069 §2.11a): the compact line lies
+/// under it.
+const TARJETA_PIE_PT: f64 = 714.0;
+
+#[test]
+fn the_compact_line_s_band_is_722_to_738_pt() {
+    assert_eq!(SIN_COLOR.desde_pt.to_bits(), 722.0_f64.to_bits());
+    assert_eq!(SIN_COLOR.hasta_pt.to_bits(), 738.0_f64.to_bits());
+}
+
 #[test]
 fn the_compact_line_s_band_is_ordered() {
     assert!(SIN_COLOR.desde_pt <= SIN_COLOR.hasta_pt, "{SIN_COLOR:?}");
@@ -75,9 +85,13 @@ fn the_compact_line_s_band_lies_below_the_legend_and_the_reel_limit() {
 }
 
 #[test]
-fn the_app_only_band_leaves_room_below_the_compact_line_for_the_work_line() {
+fn the_compact_line_s_band_lies_under_the_work_card() {
     assert!(
-        SIN_COLOR.hasta_pt < SOLO_APP.hasta_pt,
-        "{SIN_COLOR:?} fills SOLO_APP to its foot"
+        TARJETA_PIE_PT <= SIN_COLOR.desde_pt,
+        "{SIN_COLOR:?} reaches the work card (its foot at {TARJETA_PIE_PT} pt)"
+    );
+    assert!(
+        SOLO_APP.desde_pt < SIN_COLOR.desde_pt,
+        "{SIN_COLOR:?} takes the top of SOLO_APP, the playback row's"
     );
 }
