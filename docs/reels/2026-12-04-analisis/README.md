@@ -49,6 +49,14 @@ Una voz femenina cálida, tipo asistente de IA, hecha en esta máquina con Qwen3
 del dueño, rasterizado a 2048 px con su transparencia reconstruida (el lockup en negro
 sobre blanco, invertido como canal alfa).
 
+## Marca y derechos
+
+El logo y el nombre Goosethropic Blade Systems son marcas de Goosethropic. Que estén en
+este repo público no da permiso de usarlos. La voz de `voz/` (la muestra y las tomas)
+también es del dueño. Qwen3-TTS es Apache-2.0, pero esa licencia cubre el modelo, no esta
+voz. Este repo no publica una licencia, así que nada de esta carpeta queda licenciado
+para reuso.
+
 ## Texto sugerido para la publicación
 
 > ¿Por qué la sentadilla le pide más a tu cadera? 🦾
