@@ -165,7 +165,8 @@ pub fn piezas(estado: &Estado, t: f64) -> Vec<Pieza> {
 
 /// The pieces drawn, in order, in image units of `reparto::VISTA`: a text
 /// through `letras::texto`, a meter as its track, fill and marker, a
-/// background as one path.
+/// background as one path. Total: it never panics, a hand-built piece of
+/// any size included.
 #[must_use]
 pub fn dibujar(piezas: &[Pieza]) -> Vec<Prim2> {
     piezas.iter().flat_map(dibujar_una).collect()
@@ -489,7 +490,11 @@ fn medidor((x, y, ancho): (f64, f64, f64), llena: f64, paso: Option<u8>) -> Vec<
             None,
         ));
     }
-    let m_x = (x + relleno_px - m_ancho / 2.0).clamp(x, x + ancho - m_ancho);
+    // min then max, not clamp: total even for a track narrower than the
+    // marker (a hand-built piece), where it starts at the track's left.
+    let m_x = (x + relleno_px - m_ancho / 2.0)
+        .min(x + ancho - m_ancho)
+        .max(x);
     prims.push(rectangulo(
         (m_x, y - m_sobre, m_ancho, m_alto),
         0.0,
@@ -508,7 +513,8 @@ fn rectangulo(
     relleno: Option<Rgb>,
     borde: Option<Rgb>,
 ) -> Prim2 {
-    let r = radio.clamp(0.0, ancho.min(alto) / 2.0);
+    // min then max, not clamp: total for any piece, a negative size included.
+    let r = radio.min(ancho.min(alto) / 2.0).max(0.0);
     let (x1, y1) = (x + ancho, y + alto);
     let p = |(px, py): (f64, f64)| reparto::unidades(px, py);
     // Clockwise from the top edge: each side's end, then the corner after it

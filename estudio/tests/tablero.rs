@@ -2586,3 +2586,46 @@ fn a_rounded_background_rounds_its_corners() {
     assert!(tiene_curva(41.5), "a pill without round ends");
     assert!(tiene_curva(14.0), "a card without round corners");
 }
+
+#[test]
+fn drawing_a_hand_built_piece_of_any_size_never_panics() {
+    let raras = [
+        Pieza::Barra {
+            x_px: 100.0,
+            y_px: 1300.0,
+            ancho_px: 1.0,
+            llena: 0.5,
+            paso: Some(2),
+            fuera_de_escala: false,
+        },
+        Pieza::Barra {
+            x_px: 100.0,
+            y_px: 1300.0,
+            ancho_px: -50.0,
+            llena: 2.0,
+            paso: None,
+            fuera_de_escala: true,
+        },
+        Pieza::Fondo {
+            x_px: 100.0,
+            y_px: 1300.0,
+            ancho_px: -20.0,
+            alto_px: 10.0,
+            radio_px: 5.0,
+            relleno: Some(token("monito-marino")),
+            borde: None,
+        },
+        Pieza::Fondo {
+            x_px: 100.0,
+            y_px: 1300.0,
+            ancho_px: 40.0,
+            alto_px: -10.0,
+            radio_px: -3.0,
+            relleno: None,
+            borde: Some(token("monito-dial-apagado")),
+        },
+    ];
+    for p in &raras {
+        let _ = dibujar(std::slice::from_ref(p));
+    }
+}
