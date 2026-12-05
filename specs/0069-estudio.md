@@ -459,6 +459,61 @@ body `400` naming the field, no session `401`).
   JSON and the module move together. The native slice must version the JSON
   contract first, because installed apps outlive a deploy (ADR 0003).
 
+### 2.13a The web preview (slice 69-p)
+
+A shareable web page that shows the Estudio before the Flutter host
+exists, built from 69-j's own pieces so that none of it is thrown away
+(owner, 2026-12-05: «dale alta prioridad»).
+
+- **`primlist.rs`** (in `estudio`, §2.13's): the frame as a binary list,
+  little-endian, version 1. Coordinates and widths are `f32`: image units
+  near ±2 keep about 1e-7 of precision, far below a pixel.
+  - The header is the version (`u8`) and the primitive count (`u32`).
+  - Each record holds:
+    - its kind (`u8`: 0 point, 1 segment, 2 polyline, 3 edges, 4 text,
+      5 path);
+    - its style: stroke `r g b` (`u8`), `width` and `alpha` (`f32`), then
+      the fill (`u8`: 0 none, 1 flat; when flat, `r g b` and `alpha`);
+    - then the kind's points:
+      - polyline and edges carry a `u32` count first;
+      - text carries `at`, `size`, `align` (`u8`), `face` (`u32`), then its
+        UTF-8 bytes after a `u32` length;
+      - a path carries its subpaths after a `u32` count. Each subpath is
+        `start`, `closed` (`u8`), then its segments after a `u32` count,
+        each a tag (`u8`: 0 line, 1 cubic) and its one or three points.
+  - `codificar(&[Prim2]) -> Result<Vec<u8>, ErrorPrimlist>` refuses a
+    gradient fill, which the Estudio never draws (its fields are motoreel's
+    and private).
+  - `decodificar(&[u8]) -> Result<Vec<Prim2>, ErrorPrimlist>` is the
+    contract the hosts' decoders follow, tested by a round trip.
+- **`estudio-web`** (`estudio/web/`, a member of the `estudio` workspace, a
+  `cdylib`). §2.13's exports, with the JSON for actions and effects in a
+  pure `puente.rs` that tests without a browser:
+  - an action is `{"Girar": r}`, `{"Capa": "Musculo"}`, `"Reproducir"`,
+    `"Pausar"`, `"VistaInicial"`, `{"Profundidad": k}`, `{"Carga": kg}`,
+    `{"Datos": {"ficha": n, "descripcion": {..}, "rango": {..}}}` or
+    `{"DatosFallidos": {"ficha": n, "motivo": "SinConexion"}}`;
+  - an effect is `{"PedirRango": {"ficha", "ejercicio", "cuerpo",
+    "carga_kg", "cuadros"}}`.
+  An unreadable action is a typed error, never a panic.
+- **The page** (`estudio/web/vista-previa/`) is plain HTML and JavaScript,
+  with no framework and no build step beyond `wasm-pack build --target web`.
+  - A canvas of 1080 × 2215 px, scaled to fit.
+  - A decoder of the binary list that paints with Canvas 2D.
+  - Drag to turn (`Girar`), a depth slider, play and pause, the three
+    layers, and the loads the page carries.
+  - It answers `PedirRango` from `datos.json`: the standard body's served
+    answers at 60, 100 and 140 kg. `examples/vista_previa_datos.rs` writes
+    that file with `fitai-core` exactly as the API computes them, so the
+    preview needs no deployed backend. The live API predates 69-a.
+  - It draws a frame only when the state changes or playback runs.
+- **Where it is published:** an Artifact (private until the owner shares
+  the link). Nothing in the infrastructure or CI changes. `wasm-pack` is a
+  tool, not a dependency of the crate.
+- **Not in 69-p:** touch (69-g2), the layers' animations (69-g1), the card
+  and the sheet (69-f2b), the user's own body, and Flutter. The page
+  carries no personal data.
+
 ## 3. Code outline
 
 ```rust
@@ -640,7 +695,14 @@ Each slice is one PR of 100–400 lines, tests first.
   bar and «≈» below 5 % (AC24, R-0069 OQ-8); a group with fewer than two
   served exercises says so (AC25); the CI smoke render becomes a VS script
   (AC28).
-- [ ] **69-j. Flutter web host.** `estudio-web`, `primlist`, `EstudioCanvas`.
+- [ ] **69-p. Web preview.** `primlist`, `estudio-web` and its page (§2.13a).
+  *Tests:* every `Prim2` kind but a gradient round-trips through `primlist`
+  within `f32` precision. A gradient, a truncated list and an unknown
+  version or kind are refused with typed errors. Every action's and
+  effect's JSON reads and writes, and a malformed one is refused. The page
+  is checked in a browser: it loads, draws, turns, changes layer, plays and
+  changes the load.
+- [ ] **69-j. Flutter web host.** `estudio-web`, `primlist` (from 69-p), `EstudioCanvas`.
   *Tests:* every `Prim2` kind round-trips through `primlist`; a widget test
   paints a fixture frame, forwards a pointer event unchanged, and runs a
   `PedirRango` effect against a fake client that answers and one that fails
@@ -732,3 +794,6 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   compact line moves under the work card. Numbers of four or more digits
   split their groups with U+202F (`brand/notation.md`). Owner, 2026-12-05,
   the legend and the compact line included.
+- 2026-12-05 — §2.13a and slice 69-p: a web preview built from 69-j's
+  pieces (`primlist`, `estudio-web`), published as an Artifact (owner:
+  high priority for the app).
