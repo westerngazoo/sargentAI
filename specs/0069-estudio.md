@@ -349,6 +349,56 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
   for review). `eventos(guion)` writes fbf's shape: `{"duracion": s, "fps":
   f, "eventos": {name: t}}`, from the steps that name an event.
 
+### 2.11a The board's layout (69-f2a)
+
+Within the README's bands, rotorf-sico's `fbf/docs/estudio/maqueta.html`
+(designer, 2026-12-01) governs the board's layout (owner, 2026-12-05). The
+crate embeds Mono 500 and Saira 400 only, so the mockup's 700 and 500
+weights draw in those. Every height below is phone pt, the README's unit.
+
+- **Margins.** 34 pt on each side.
+- **Header.** Mono 15.2 pt. Its line box is the mockup's 442–462 pt, so the
+  baseline sits at about 457 pt: the README's 444 pt is the line's top, not
+  its baseline.
+- **Rows** (466–506 and 510–550 pt).
+  - The number, Mono 23 pt, on the left. It is one piece with U+202F before
+    the unit, so the mockup's smaller unit is not drawn.
+  - The label, Mono 14.5 pt in `monito-gris`, on the right.
+  - Under them, the meter, 11 pt tall:
+    - a track in `ash-dim`;
+    - a fill to `min(|M| / escala, 1)` of the track's width;
+    - a 2 × 17 pt marker in `bone` at the fill's end.
+  - In `Musculo` the fill takes the moment's step colour (the five flat
+    steps of AC13: the width is the number, the colour its step). In `Piel`
+    and `RayosX` the fill is `bone`: no colour.
+  - In `Musculo`, when the opposite group holds the joint, the bar shows
+    what the figure shows (§2.7: the extensor at step 0): an empty fill at
+    step 0. The number stays the real `|M|` (owner, 2026-12-05).
+- **The pill.** It sits at 348–378 pt, centred, on its own background:
+  - a fully rounded rectangle in `monito-marino` with a 1 px `monito-dial-apagado`
+    border, 14 pt of padding;
+  - its text Saira 16 pt in `monito-gris`.
+  The text depends on the layer:
+  - `Piel` and `RayosX`: «arrastra para girar»;
+  - `Musculo`: «toca un músculo · no es activación», which becomes «el color
+    no es activación» after the first touch (the touch lands in 69-g2).
+  The board gains a third piece, `Pieza::Fondo`, for it (owner, 2026-12-05).
+  The pill's icons come with the controls (69-g).
+- **The legend.** Mono 14.5 pt, `monito-gris`: «0–850 N·m · calculado»,
+  the short form §2.9 allows on a tight line. The full label measures
+  1250 px in Mono and does not fit; it heads the «Cómo se calcula» sheet
+  (69-f2b). In `Musculo` it opens with the mockup's five-swatch key, 36 × 10 pt.
+- **The app-only band** (600–810 pt), in the mockup's order:
+  - the playback row, 600–644 pt (69-g);
+  - the work card, 656–714 pt: a 1 px `monito-dial-apagado` border, radius
+    14 pt, «TRABAJO EN LA SUBIDA» in Mono 14.5 pt and «solo la barra ·
+    calculado» in Saira 14.5 pt, both `monito-gris`, and the number in
+    Mono 28 pt on the right;
+  - the compact line of the uncoloured moments, under the card,
+    `reparto::SIN_COLOR` = 722–738 pt. The playback row takes the top of the
+    band.
+  The power card («mide el tiempo para verla») waits for R-0069 OQ-7.
+
 ### 2.12 The backend (slice 69-a)
 
 Two fields added to `ExerciseRange`, served by every model; additive, so
@@ -546,7 +596,8 @@ Each slice is one PR of 100–400 lines, tests first.
   with every other served moment, uncoloured, in the app only: it does not
   fit above 1460 px, so it lies at the top of the app-only band
   (`reparto::SIN_COLOR`), and in a reel those moments are in the sheet and
-  the caption (69-f2b) (owner, 2026-12-04, option b). *Tests:* the header
+  the caption (69-f2b) (owner, 2026-12-04, option b; under the work card
+  since the mockup governs, §2.11a, owner, 2026-12-05). *Tests:* the header
   and the «no es activación» pill that stays in `Musculo` (AC13); leg rows
   say both legs (AC15); work only when served, in the app only (AC19); no
   clinical word in any string (AC20); every piece in its band, nothing of
@@ -660,3 +711,11 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   69-f2a and 69-f2b, the board's rows decided (owner, 2026-12-04).
 - 2026-12-04 — the board's compact line is app-only, at the top of the
   app-only band (owner, option b): it does not fit above 1460 px.
+- 2026-12-05 — §2.11a, after the architect's review of 69-f2a. The mockup
+  governs the board within the README's bands. The bar becomes the mockup's
+  meter, coloured by step in `Musculo` only, and a flexor-held joint's bar
+  shows step 0. The pill reads «arrastra para girar» in `Piel` and `RayosX`
+  and has a background piece. The legend uses the short «calculado». The
+  compact line moves under the work card. Numbers of four or more digits
+  split their groups with U+202F (`brand/notation.md`). Owner, 2026-12-05,
+  the legend and the compact line included.
