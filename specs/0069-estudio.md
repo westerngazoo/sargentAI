@@ -360,7 +360,9 @@ weights draw in those. Every height below is phone pt, the README's unit.
 - **Header.** Mono 15.2 pt. Its line box is the mockup's 442–462 pt, so the
   baseline sits at about 457 pt: the README's 444 pt is the line's top, not
   its baseline.
-- **Rows** (466–506 and 510–550 pt).
+- **Rows**, in the README's bands (466–504 and 510–548 pt). The mockup's
+  rows are 2 pt taller, so the marker's foot reaches 1 pt into the gap under
+  its band.
   - The number, Mono 23 pt, on the left. It is one piece with U+202F before
     the unit, so the mockup's smaller unit is not drawn.
   - The label, Mono 14.5 pt in `monito-gris`, on the right.
@@ -387,7 +389,10 @@ weights draw in those. Every height below is phone pt, the README's unit.
 - **The legend.** Mono 14.5 pt, `monito-gris`: «0–850 N·m · calculado»,
   the short form §2.9 allows on a tight line. The full label measures
   1250 px in Mono and does not fit; it heads the «Cómo se calcula» sheet
-  (69-f2b). In `Musculo` it opens with the mockup's five-swatch key, 36 × 10 pt.
+  (69-f2b). In `Musculo` it opens with the mockup's five-swatch key, 36 × 10 pt, in
+  the five step colours. The three between `monito-musculo` and
+  `monito-naranja` are mixes, as the figure's lit groups are (AC13's steps),
+  not palette tokens; every other colour on the board is a token.
 - **The app-only band** (600–810 pt), in the mockup's order:
   - the playback row, 600–644 pt (69-g);
   - the work card, 656–714 pt: a 1 px `monito-dial-apagado` border, radius
