@@ -1,0 +1,145 @@
+// The web preview's host (SPEC-0069 §2.13a): forwards the controls to the
+// wasm Estudio as actions, answers its effects from `datos.json`, and paints
+// its frames. No layout, no numbers: everything drawn comes from the wasm.
+
+import init, { Estudio } from './pkg/estudio_web.js';
+import { decodificar, pintar } from './primlist.js';
+
+const FONDO = '#101633'; // monito-marino
+const CARGA_INICIAL = 100;
+// The layers' transitions run on the clock, not on an action: the skin peels
+// over 0.5 s and the x-ray sweeps over 0.6 s (§2.10), and a turn made
+// meanwhile lands when the peel ends. Keep drawing this long after an action.
+const TRANSICION_S = 1;
+
+const lienzo = document.getElementById('lienzo');
+const ctx = lienzo.getContext('2d');
+const estado = document.getElementById('estado');
+const deslizador = document.getElementById('profundidad');
+const botonReproducir = document.getElementById('reproducir');
+
+const ahora = () => performance.now() / 1000;
+
+let estudio = null;
+let dibujarHasta = 0;
+let cuadroPedido = false;
+
+// One fetch, shared by every request. A failed fetch answers every request
+// with `SinConexion`, which the Estudio shows on its own.
+const datos = fetch('./datos.json')
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`datos.json: HTTP ${r.status}`))))
+  .catch((e) => {
+    mostrarError(e);
+    return {};
+  });
+
+function mostrarError(e) {
+  estado.textContent = e instanceof Error ? e.message : String(e);
+}
+
+// Applies `accion`; true when the Estudio accepted it. The wasm throws an
+// Error naming the bad value, and the state is then unchanged.
+function enviar(accion) {
+  if (!estudio) return false;
+  try {
+    const efectos = estudio.accion(JSON.stringify(accion), ahora());
+    estado.textContent = '';
+    dibujarHasta = ahora() + TRANSICION_S;
+    pedirCuadro();
+    atender(efectos).catch(mostrarError);
+    return true;
+  } catch (e) {
+    mostrarError(e);
+    return false;
+  }
+}
+
+// Runs the effects (a JSON array) the Estudio asked for.
+async function atender(efectosJson) {
+  for (const efecto of JSON.parse(efectosJson)) {
+    const pedido = efecto.PedirRango;
+    if (!pedido) {
+      mostrarError(`efecto desconocido: ${JSON.stringify(efecto)}`);
+      continue;
+    }
+    const fila = (await datos)[String(Math.round(pedido.carga_kg))];
+    enviar(
+      fila
+        ? { Datos: { ficha: pedido.ficha, descripcion: fila.descripcion, rango: fila.rango } }
+        : { DatosFallidos: { ficha: pedido.ficha, motivo: 'SinConexion' } },
+    );
+  }
+}
+
+function pedirCuadro() {
+  if (!cuadroPedido) {
+    cuadroPedido = true;
+    requestAnimationFrame(dibujar);
+  }
+}
+
+function dibujar() {
+  cuadroPedido = false;
+  const t = ahora();
+  try {
+    const prims = decodificar(estudio.cuadro(t));
+    ctx.fillStyle = FONDO;
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    pintar(ctx, prims);
+    const reproduciendo = estudio.reproduciendo();
+    botonReproducir.textContent = reproduciendo ? '❚❚ PAUSA' : '▶ REPRODUCIR';
+    if (reproduciendo) deslizador.value = estudio.profundidad(t);
+    if (reproduciendo || t < dibujarHasta) pedirCuadro();
+  } catch (e) {
+    mostrarError(e);
+  }
+}
+
+// Marks the pressed button of a group (`data-grupo`) once its action is taken.
+function marcar(boton) {
+  for (const b of document.querySelectorAll(`[data-grupo="${boton.dataset.grupo}"]`)) {
+    b.setAttribute('aria-pressed', String(b === boton));
+  }
+}
+
+for (const boton of document.querySelectorAll('[data-capa]')) {
+  boton.addEventListener('click', () => {
+    if (enviar({ Capa: boton.dataset.capa })) marcar(boton);
+  });
+}
+for (const boton of document.querySelectorAll('[data-carga]')) {
+  boton.addEventListener('click', () => {
+    if (enviar({ Carga: Number(boton.dataset.carga) })) marcar(boton);
+  });
+}
+deslizador.addEventListener('input', () => enviar({ Profundidad: Number(deslizador.value) }));
+botonReproducir.addEventListener('click', () => enviar(estudio?.reproduciendo() ? 'Pausar' : 'Reproducir'));
+document.getElementById('vista-inicial').addEventListener('click', () => enviar('VistaInicial'));
+
+// Drag to turn: the canvas's on-screen width is one full turn. Each move
+// sends the turn since the last one, so the Estudio sums the deltas.
+let ultimoX = null;
+lienzo.addEventListener('pointerdown', (e) => {
+  ultimoX = e.clientX;
+  lienzo.setPointerCapture(e.pointerId);
+});
+lienzo.addEventListener('pointermove', (e) => {
+  if (ultimoX === null) return;
+  const dx = e.clientX - ultimoX;
+  ultimoX = e.clientX;
+  if (dx !== 0) enviar({ Girar: (dx / lienzo.getBoundingClientRect().width) * 2 * Math.PI });
+});
+const soltar = () => {
+  ultimoX = null;
+};
+lienzo.addEventListener('pointerup', soltar);
+lienzo.addEventListener('pointercancel', soltar);
+
+try {
+  await init();
+  estudio = new Estudio('back_squat', CARGA_INICIAL, 'App');
+  atender(estudio.efectos()).catch(mostrarError);
+  pedirCuadro();
+} catch (e) {
+  mostrarError(e);
+}

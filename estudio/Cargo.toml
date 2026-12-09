@@ -1,6 +1,22 @@
 # SPEC-0069 §2.1 — the Estudio: its own workspace beside `backend/` and
 # `mobile/`, so motoreel never enters the API's image build (ADR 0003).
+# `web` (§2.13a) is a default member, so CI's plain `cargo` commands check it:
+# add every member to both lists.
 [workspace]
+members = ["web"]
+default-members = [".", "web"]
+
+# A copy of `backend/Cargo.toml`'s `[workspace.lints]`: a separate workspace
+# cannot inherit them. Change both together.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
 
 [package]
 name = "estudio"
@@ -36,14 +52,5 @@ motoreel-humano = { git = "https://github.com/westerngazoo/motoreel", rev = "0df
 [dev-dependencies]
 fitai-core = { path = "../backend/crates/core" }
 
-# A copy of `backend/Cargo.toml`'s `[workspace.lints]`: a separate workspace
-# cannot inherit them. Change both together.
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
-unwrap_used = "warn"
-expect_used = "warn"
-panic = "warn"
+[lints]
+workspace = true

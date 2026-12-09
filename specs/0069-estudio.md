@@ -442,9 +442,8 @@ body `400` naming the field, no session `401`).
 
 ### 2.13 The Flutter host (slice 69-j)
 
-- `estudio-web`: a `cdylib` with `wasm-bindgen` exports: `nuevo(json) ->
-  Estudio`, `Estudio::accion(json, ahora) -> efectos_json`,
-  `Estudio::cuadro(t) -> Uint8Array`. Rejected alternative: raw
+- `estudio-web`: a `cdylib` with `wasm-bindgen` exports, as §2.13a built
+  them (69-p). Rejected alternative: raw
   `extern "C"` exports with hand-managed memory, which needs its own
   marshalling for every call (S-OQ-5).
 - `primlist.rs`: the frame as a little-endian binary list of `Prim2` (a
@@ -458,6 +457,88 @@ body `400` naming the field, no session `401`).
 - The web build ships with the API release (`deploy-web.yml`), so the range
   JSON and the module move together. The native slice must version the JSON
   contract first, because installed apps outlive a deploy (ADR 0003).
+
+### 2.13a The web preview (slice 69-p)
+
+A shareable web page that shows the Estudio before the Flutter host
+exists, built from 69-j's own pieces so that none of it is thrown away
+(owner, 2026-12-05: «dale alta prioridad»).
+
+- **`primlist.rs`** (in `estudio`, §2.13's): the frame as a binary list,
+  little-endian, version 1. Coordinates and widths are `f32`: image units
+  near ±2 keep about 1e-7 of precision, far below a pixel.
+  - The header is the version (`u8`) and the primitive count (`u32`).
+  - Each record holds:
+    - its kind (`u8`: 0 point, 1 segment, 2 polyline, 3 edges, 4 text,
+      5 path);
+    - its style: stroke `r g b` (`u8`), `width` and `alpha` (`f32`), then
+      the fill (`u8`: 0 none, 1 flat; when flat, `r g b` and `alpha`);
+    - then the kind's points:
+      - polyline and edges carry a `u32` count first (for edges, of
+        segments: each is two points);
+      - text carries `at`, `size`, `align` (`u8`: 0 left, 1 centre,
+        2 right), `face` (`u32`), then its UTF-8 bytes after a `u32` length;
+      - a path carries its subpaths after a `u32` count. Each subpath is
+        `start`, `closed` (`u8`: 0 or 1), then its segments after a `u32`
+        count, each a tag (`u8`: 0 line, 1 cubic) and its one or three
+        points.
+    - A style's fill is carried on every kind, as motoreel carries it;
+      only a path paints it.
+  - `codificar(&[Prim2]) -> Result<Vec<u8>, ErrorPrimlist>` refuses a
+    gradient fill on any kind, which the Estudio never draws (its fields are
+    motoreel's and private), and a count, text length or face beyond `u32`;
+    each error names the first primitive at fault.
+  - `decodificar(&[u8]) -> Result<Vec<Prim2>, ErrorPrimlist>` is the
+    contract the hosts' decoders follow, tested by a round trip. The header
+    is read whole before the version is judged; bytes that end early are
+    `Corta`, bytes after the last record `Sobrante`, and an unknown version,
+    kind, fill, alignment, closing byte or segment tag is refused naming
+    it. A count is the host's claim: nothing is reserved for it before its
+    bytes are read.
+- **`estudio-web`** (`estudio/web/`, a member of the `estudio` workspace, a
+  `cdylib`). Its `wasm-bindgen` class `Estudio`, each method a thin call
+  into a pure `puente.rs` that tests without a browser:
+  - `new(ejercicio, carga_kg, modo)` (`modo` `"App"` or `"Reel"`), then
+    `efectos()`, the opening's effects as JSON, `[]` once read;
+  - `accion(json, ahora) -> efectos_json`;
+  - `cuadro(t) -> Uint8Array`, the frame as a `primlist`;
+  - `reproduciendo()` and `profundidad(t)`, so the host knows when to keep
+    drawing and where the depth slider stands.
+  A refused call throws a JavaScript `Error` naming the cause, and the
+  state is unchanged. The JSON:
+  - an action is `{"Girar": r}`, `{"Capa": "Musculo"}`, `"Reproducir"`,
+    `"Pausar"`, `"VistaInicial"`, `{"Profundidad": k}`, `{"Carga": kg}`,
+    `{"MedirTiempo": s}`, `{"Cuerpo": "Estandar"}`,
+    `{"Datos": {"ficha": n, "descripcion": {..}, "rango": {..}}}` or
+    `{"DatosFallidos": {"ficha": n, "motivo": m}}`, `m` being
+    `"SinConexion"`, `"Ilegible"` or `{"Campo": "bar_kg"}`: every `Accion`
+    and `Motivo`;
+  - an effect is `{"PedirRango": {"ficha", "ejercicio", "cuerpo",
+    "carga_kg", "cuadros"}}`.
+  An unreadable action or mode is a typed error, never a panic.
+- **The page** (`estudio/web/vista-previa/`) is plain HTML and JavaScript,
+  with no framework and no build step beyond `wasm-pack build --target web`.
+  - A canvas of 1080 × 2215 px, scaled to fit.
+  - A decoder of the binary list that paints with Canvas 2D.
+  - Drag to turn (`Girar`), a depth slider, play and pause, the three
+    layers, and the loads the page carries.
+  - It answers `PedirRango` from `datos.json`: the standard body's served
+    answers at 60, 100 and 140 kg. `examples/vista_previa_datos.rs` writes
+    that file with `fitai-core` exactly as the API computes them, so the
+    preview needs no deployed backend. The live API predates 69-a.
+  - It draws a frame only while playback runs or for one second after an
+    accepted action (the layers' animations end within it). Strokes have
+    round caps and joins, as motoreel's SVG sink draws them.
+  - `pkg/` (wasm-pack's output) and `datos.json` are built, not committed:
+    `cargo run --example vista_previa_datos -- web/vista-previa/datos.json`
+    and `wasm-pack build web --target web --out-dir vista-previa/pkg`, from
+    `estudio/`.
+- **Where it is published:** an Artifact (private until the owner shares
+  the link). Nothing in the infrastructure or CI changes. `wasm-pack` is a
+  tool, not a dependency of the crate.
+- **Not in 69-p:** touch (69-g2), the layers' animations (69-g1), the card
+  and the sheet (69-f2b), the user's own body, and Flutter. The page
+  carries no personal data.
 
 ## 3. Code outline
 
@@ -640,7 +721,14 @@ Each slice is one PR of 100–400 lines, tests first.
   bar and «≈» below 5 % (AC24, R-0069 OQ-8); a group with fewer than two
   served exercises says so (AC25); the CI smoke render becomes a VS script
   (AC28).
-- [ ] **69-j. Flutter web host.** `estudio-web`, `primlist`, `EstudioCanvas`.
+- [x] **69-p. Web preview.** `primlist`, `estudio-web` and its page (§2.13a).
+  *Tests:* every `Prim2` kind but a gradient round-trips through `primlist`
+  within `f32` precision. A gradient, a truncated list and an unknown
+  version or kind are refused with typed errors. Every action's and
+  effect's JSON reads and writes, and a malformed one is refused. The page
+  is checked in a browser: it loads, draws, turns, changes layer, plays and
+  changes the load.
+- [ ] **69-j. Flutter web host.** `estudio-web`, `primlist` (from 69-p), `EstudioCanvas`.
   *Tests:* every `Prim2` kind round-trips through `primlist`; a widget test
   paints a fixture frame, forwards a pointer event unchanged, and runs a
   `PedirRango` effect against a fake client that answers and one that fails
@@ -667,6 +755,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-02 | The figure's lengths and the work come from the server (`body_lengths`, `work_j`); the crate holds no anthropometric table and no `g`. | Architect review: deriving them in the crate is physics on the device, against R-0069 AC26 and OQ-1. |
 | 2026-12-02 | The crate asks for data through effects returned by `aplicar`. | Architect review: changing body, load or exercise needs a new range, and Dart may hold no Estudio logic (AC27). |
 | 2026-12-02 | Accepted, with every proposal of §5: AC26's wording, `estudio/` as its own workspace at the root, the arm exercises after a motoreel one-arm pose, colour on glúteo and cuádriceps only until `fisico` reviews the rest, the squat's 200 kg screen limit with the scale the test fixes, `wasm-bindgen` for the web. | Owner, 2026-12-02: «si, acepto las propuestas». |
+| 2026-12-09 | `estudio-web` exports `new(ejercicio, carga_kg, modo)` with `efectos()`, `reproduciendo()` and `profundidad(t)` beside `accion` and `cuadro`, in place of §2.13's `nuevo(json)`; the JSON carries every `Accion` and `Motivo`. | Built in 69-p and accepted by the architect's review: the opening's effects need a read after construction, the page needs to know when playback runs and where the slider stands, and three typed arguments say more than a JSON object. 69-j inherits this surface. |
 
 ## Changelog
 
@@ -732,3 +821,14 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   compact line moves under the work card. Numbers of four or more digits
   split their groups with U+202F (`brand/notation.md`). Owner, 2026-12-05,
   the legend and the compact line included.
+- 2026-12-05 — §2.13a and slice 69-p: a web preview built from 69-j's
+  pieces (`primlist`, `estudio-web`), published as an Artifact (owner:
+  high priority for the app).
+- 2026-12-09 — §2.13a at the 69-p build: edges count segments, the
+  alignment and closing bytes named, a closing byte other than 0 or 1 and a
+  count beyond `u32` refused, the header read whole before its version is
+  judged, the page's redraw window and strokes, and what is built rather
+  than committed.
+- 2026-12-09 — 69-p's architect review: §2.13 and §2.13a name the wasm
+  surface as built (`new`, `efectos`, `accion`, `cuadro`, `reproduciendo`,
+  `profundidad`) and every action and motive the JSON carries; 69-p done.

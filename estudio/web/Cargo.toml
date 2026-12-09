@@ -1,0 +1,30 @@
+# SPEC-0069 §2.13a — the Estudio for the web: a `cdylib` the preview page
+# (and 69-j's Flutter web host) loads through `wasm-bindgen`; the JSON of
+# actions and effects in a pure `puente` module that tests without a browser.
+[package]
+name = "estudio-web"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+estudio = { path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# The JavaScript boundary (SPEC-0069 S-OQ-5, accepted 2026-12-02).
+wasm-bindgen = "0.2"
+
+# The tests answer the session with the library's own output, as the
+# Estudio's contract test does (SPEC-0069 §2.3).
+[dev-dependencies]
+fitai-core = { path = "../../backend/crates/core" }
+serde = "1"
+serde_json = "1"
+
+[lints]
+workspace = true
