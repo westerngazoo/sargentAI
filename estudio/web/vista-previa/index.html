@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estudio · vista previa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600&display=swap">
+  <style>
+    :root {
+      --fondo: #0b0f26;
+      --marino: #101633;       /* monito-marino */
+      --dial-apagado: #252c4f; /* monito-dial-apagado */
+      --gris: #aab4d7;         /* monito-gris */
+      --cian: #22d3ee;         /* monito-cian */
+      --naranja: #ff8a1f;      /* monito-naranja */
+      --blanco: #f6f8ff;       /* monito-blanco */
+      --margen: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100dvh;
+      background: var(--fondo);
+      color: var(--gris);
+      font-family: "Saira Condensed", "Arial Narrow", system-ui, sans-serif;
+      display: flex;
+      gap: var(--margen);
+      padding: var(--margen);
+      align-items: flex-start;
+      justify-content: center;
+    }
+    /* Fits the viewport's height; height follows the canvas's own aspect. */
+    canvas {
+      display: block;
+      width: min(100%, calc((100dvh - 2 * var(--margen)) * 1080 / 2215));
+      height: auto;
+      border-radius: 12px;
+      cursor: grab;
+      touch-action: pan-y; /* horizontal drags turn; vertical ones scroll */
+    }
+    canvas:active { cursor: grabbing; }
+    aside { display: flex; flex-direction: column; gap: 14px; width: 260px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.04em; color: var(--blanco); }
+    .grupo { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      flex: 1;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      color: var(--gris);
+      background: var(--marino);
+      border: 1px solid var(--dial-apagado);
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--gris); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+    button[aria-pressed="true"] { color: var(--cian); border-color: var(--cian); }
+    #reproducir { color: var(--naranja); }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; letter-spacing: 0.06em; }
+    input[type="range"] { width: 100%; accent-color: var(--cian); }
+    #estado { min-height: 1.2em; margin: 0; font-size: 13px; color: var(--naranja); overflow-wrap: anywhere; }
+    @media (max-width: 640px) {
+      body { flex-direction: column; align-items: stretch; }
+      canvas { width: 100%; }
+      aside { width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="lienzo" width="1080" height="2215" aria-label="El Estudio: la figura y sus momentos"></canvas>
+  <aside>
+    <h1>Físico Buen Físico · Estudio · vista previa</h1>
+    <div class="grupo" role="group" aria-label="Capa">
+      <button data-grupo="capa" data-capa="Piel" aria-pressed="true">PIEL</button>
+      <button data-grupo="capa" data-capa="Musculo" aria-pressed="false">MÚSCULO</button>
+      <button data-grupo="capa" data-capa="RayosX" aria-pressed="false">RAYOS X</button>
+    </div>
+    <label>PROFUNDIDAD
+      <input id="profundidad" type="range" min="0" max="1" step="0.01" value="0">
+    </label>
+    <div class="grupo">
+      <button id="reproducir">▶ REPRODUCIR</button>
+      <button id="vista-inicial">VISTA INICIAL</button>
+    </div>
+    <div class="grupo" role="group" aria-label="Carga">
+      <button data-grupo="carga" data-carga="60" aria-pressed="false">60 kg</button>
+      <button data-grupo="carga" data-carga="100" aria-pressed="true">100 kg</button>
+      <button data-grupo="carga" data-carga="140" aria-pressed="false">140 kg</button>
+    </div>
+    <p id="estado" role="status" aria-live="polite"></p>
+  </aside>
+  <script type="module" src="./estudio.js"></script>
+</body>
+</html>
