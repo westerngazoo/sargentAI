@@ -1,6 +1,9 @@
 # SPEC-0069 §2.1 — the Estudio: its own workspace beside `backend/` and
 # `mobile/`, so motoreel never enters the API's image build (ADR 0003).
+# `web` (§2.13a) is a default member, so CI's plain `cargo` commands check it.
 [workspace]
+members = ["web"]
+default-members = [".", "web"]
 
 [package]
 name = "estudio"

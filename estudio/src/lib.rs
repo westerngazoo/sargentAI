@@ -12,6 +12,7 @@ pub mod grupos;
 pub mod letras;
 pub mod limites;
 pub mod pose;
+pub mod primlist;
 pub mod reparto;
 mod respuesta;
 pub mod tablero;
