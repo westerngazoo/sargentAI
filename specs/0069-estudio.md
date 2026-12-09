@@ -721,7 +721,7 @@ Each slice is one PR of 100–400 lines, tests first.
   bar and «≈» below 5 % (AC24, R-0069 OQ-8); a group with fewer than two
   served exercises says so (AC25); the CI smoke render becomes a VS script
   (AC28).
-- [ ] **69-p. Web preview.** `primlist`, `estudio-web` and its page (§2.13a).
+- [x] **69-p. Web preview.** `primlist`, `estudio-web` and its page (§2.13a).
   *Tests:* every `Prim2` kind but a gradient round-trips through `primlist`
   within `f32` precision. A gradient, a truncated list and an unknown
   version or kind are refused with typed errors. Every action's and
@@ -831,4 +831,4 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   than committed.
 - 2026-12-09 — 69-p's architect review: §2.13 and §2.13a name the wasm
   surface as built (`new`, `efectos`, `accion`, `cuadro`, `reproduciendo`,
-  `profundidad`) and every action and motive the JSON carries.
+  `profundidad`) and every action and motive the JSON carries; 69-p done.
