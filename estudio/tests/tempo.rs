@@ -47,7 +47,7 @@ fn instantes(desde: f64) -> impl Iterator<Item = f64> {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn the_estudio_asks_for_61_frames_over_a_2_4_s_rep_and_holds_the_camera_0_5_s() {
+fn the_estudio_asks_for_61_frames_over_a_2_4_s_rep_and_opens_the_skin_over_0_5_s() {
     assert_eq!(CUADROS, 61);
     assert_cerca(REPETICION_S, 2.4, "the rep");
     assert_cerca(APERTURA_PIEL_S, 0.5, "the skin's opening");
@@ -270,7 +270,9 @@ fn while_a_new_range_is_in_flight_the_drawn_answer_s_frames_are_used() {
 }
 
 // ---------------------------------------------------------------------------
-// The camera held while the skin opens (R-0069 AC7; SPEC-0069 §2.4)
+// The camera held while the skin opens (R-0069 AC7; SPEC-0069 §2.4): its
+// first `RETENCION_S` since 69-g1 (§2.10). The closing's hold and the
+// sweep's none are in `tests/transicion.rs`.
 // ---------------------------------------------------------------------------
 
 /// The squat's skin opening into the muscles at 10 s.
@@ -285,10 +287,10 @@ fn a_turn_while_the_skin_starts_to_open_waits() {
     let e = hacer(&e, Accion::Girar(0.3), 10.1);
     assert_eq!(e.azimut.to_bits(), az.to_bits(), "the camera holds");
     assert_cerca(e.giro_pendiente, 0.3, "held");
-    let e = hacer(&e, Accion::Girar(0.2), 10.4);
+    let e = hacer(&e, Accion::Girar(0.2), 10.2);
     assert_eq!(e.azimut.to_bits(), az.to_bits(), "still holds");
     assert_cerca(e.giro_pendiente, 0.5, "the turns add up");
-    for t in [10.1, 10.4, 10.5_f64.next_down()] {
+    for t in [10.1, 10.2, 10.25_f64.next_down()] {
         assert_eq!(
             azimut_en(&e, t).to_bits(),
             az.to_bits(),
@@ -298,11 +300,11 @@ fn a_turn_while_the_skin_starts_to_open_waits() {
 }
 
 #[test]
-fn the_held_turn_shows_once_the_skin_has_opened() {
+fn the_held_turn_shows_once_the_hold_ends() {
     let e = abriendo();
     let az = e.azimut;
     let e = hacer(&e, Accion::Girar(0.5), 10.2);
-    for t in [10.5, 10.7, 30.0] {
+    for t in [10.25, 10.4, 10.5, 10.7, 30.0] {
         assert_cerca(azimut_en(&e, t), envolver(az + 0.5), &format!("at {t}"));
     }
 }
@@ -336,27 +338,29 @@ fn a_held_turn_past_a_full_circle_is_folded_wrapped() {
 }
 
 #[test]
-fn the_window_ends_exactly_0_5_s_after_the_change() {
+fn the_hold_ends_exactly_0_25_s_after_the_change() {
     let e = abriendo();
     let az = e.azimut;
-    let dentro = hacer(&e, Accion::Girar(0.3), 10.5_f64.next_down());
+    let dentro = hacer(&e, Accion::Girar(0.3), 10.25_f64.next_down());
     assert_eq!(dentro.azimut.to_bits(), az.to_bits(), "just inside: held");
-    let fuera = hacer(&e, Accion::Girar(0.3), 10.5);
-    assert_cerca(fuera.azimut, envolver(az + 0.3), "at 0.5 s: turned");
+    let fuera = hacer(&e, Accion::Girar(0.3), 10.25);
+    assert_cerca(fuera.azimut, envolver(az + 0.3), "at 0.25 s: turned");
     assert_eq!(fuera.giro_pendiente.to_bits(), 0.0_f64.to_bits());
 }
 
+/// Since 69-g1 a change to `RayosX` is the sweep alone: the skin is not
+/// peeled first, so nothing holds the camera (SPEC-0069 §2.10).
 #[test]
-fn skin_to_x_ray_holds_the_camera_too() {
+fn skin_to_x_ray_does_not_hold_the_camera() {
     let e = hacer(&abrir(), Accion::Capa(Capa::RayosX), 10.0);
     let az = e.azimut;
     let e = hacer(&e, Accion::Girar(0.3), 10.2);
-    assert_eq!(e.azimut.to_bits(), az.to_bits());
-    assert_cerca(e.giro_pendiente, 0.3, "held");
+    assert_cerca(e.azimut, envolver(az + 0.3), "turned");
+    assert_eq!(e.giro_pendiente.to_bits(), 0.0_f64.to_bits());
 }
 
 #[test]
-fn no_hold_from_muscle_to_x_ray_or_back_to_the_skin() {
+fn no_hold_from_muscle_to_x_ray_nor_as_the_skin_starts_to_close() {
     let musculo = hacer(&abrir(), Accion::Capa(Capa::Musculo), 1.0);
     for capa in [Capa::RayosX, Capa::Piel] {
         let e = hacer(&musculo, Accion::Capa(capa), 10.0);
