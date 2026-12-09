@@ -309,7 +309,10 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
 - `pelvis_encima` is true when the camera is behind the figure's frontal
   plane (azimuth in (90°, 270°), 0° the front), false otherwise. Tested at
   35° (three-quarter front: the shorts must not cover the hands), 55° and
-  125°, and by the blink strip.
+  125°, and by the blink strip. In the squat the hands hold the bar at the
+  shoulders, far from the shorts, so the hands check cannot tell the two
+  orders apart there; it binds once an exercise with the hands near the
+  hip is drawn (a deadlift, a curl).
 - Layers: `Piel` (skin whole), `Musculo` (skin peeled by `Peel` over 0.5 s,
   muscles lit by moment), `RayosX` (motoreel's `Sweep` in `monito-cian` over
   0.6 s, `Huesos::Rayos`). The touch ring lasts 0.15 s (69-g2).
@@ -332,8 +335,10 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
     `fbf/motor/src/tres_d/camara.rs`). The line is drawn over the figure as
     fbf's `linea_barrido`: three `monito-cian` veils (90, 40, 16 px at 0.06,
     0.12, 0.35) and a 5 px `monito-blanco` core, the figure region's height.
-  - Past its window, or with no change, the layer's end state, byte for
-    byte as before 69-g1.
+  - At and past the window's end, or with no change, the layer's end
+    state, byte for byte as before 69-g1. A change while another's window
+    runs starts from the layer it left, drawn whole (only the last change
+    is kept).
 - **The held camera.** The camera holds only while a part's paint order can
   change: until every part's facets are lifting (motoreel-humano §7). The
   skin's facets start over the first 0.4 of their opening (its `pelado()`
@@ -346,9 +351,14 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
   deepest served frames, frames every 5° over a full turn. Between
   neighbours no part may jump in paint order without a camera reason. Prim2
   carries no part ids, so the check is on the painted image (owner,
-  2026-12-09): each frame rasterized at 270 × 480, and the share of the
-  figure's pixels whose colour changes between neighbours stays under
-  three times the strip's median share. The touched group's outline
+  2026-12-09): each frame rasterized at 270 × 480, each pixel classed as
+  background, grey or one of twelve 30° hue sectors, and the share of the
+  figure's pixels whose class changes between neighbours stays under three
+  times the strip's median share. A faceted finish shades a part in bands
+  of one hue, so a turn changes values far more than classes (a raw colour
+  diff changes 80–98 % of the pixels every 5° and can never fail); a part
+  that jumps in paint order paints another hue over it. A test shows the
+  check fails on a frame painted in another layer's materials. The touched group's outline
   centroid and label anchor move continuously (AC6, 69-g2). A failing
   sector is reported to the owner (R-0069 AC8).
 - **Letters (no kerning):** the three faces keep their kerning in GPOS,
