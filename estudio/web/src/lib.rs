@@ -5,7 +5,6 @@
 
 pub mod puente;
 
-use estudio::Modo;
 use wasm_bindgen::prelude::*;
 
 use puente::{ErrorPuente, Sesion};
@@ -27,11 +26,7 @@ impl Estudio {
     /// An unknown mode, exercise or a load outside its limits.
     #[wasm_bindgen(constructor)]
     pub fn new(ejercicio: &str, carga_kg: f64, modo: &str) -> Result<Estudio, JsError> {
-        let modo = match modo {
-            "App" => Modo::App,
-            "Reel" => Modo::Reel,
-            otro => return Err(JsError::new(&format!("modo desconocido: {otro}"))),
-        };
+        let modo = puente::modo(modo).map_err(|e| error(&e))?;
         let (sesion, iniciales) =
             Sesion::nueva(ejercicio, carga_kg, modo).map_err(|e| error(&e))?;
         Ok(Self { sesion, iniciales })

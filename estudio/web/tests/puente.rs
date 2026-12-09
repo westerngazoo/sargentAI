@@ -16,6 +16,7 @@
 // Tests fail by panicking.
 #![allow(clippy::expect_used, clippy::panic)]
 
+// The Estudio's own helpers: one source of the served answer (§2.3).
 #[allow(dead_code)]
 #[path = "../../tests/comun/mod.rs"]
 mod comun;
@@ -27,7 +28,7 @@ use estudio::{
     aplicar, cuadro, tempo, Accion, Capa, Cuerpo, Efecto, ErrorAccion, ErrorRespuesta, Estado,
     Ficha, Modo, Motivo, Respuesta,
 };
-use estudio_web::puente::{accion, efectos, ErrorPuente, Sesion};
+use estudio_web::puente::{accion, efectos, modo, ErrorPuente, Sesion};
 use serde_json::{json, Value};
 
 use comun::{a_json, sentadilla};
@@ -619,5 +620,24 @@ fn every_action_in_a_session_is_aplicar_behind_json() {
         let escrito = hacer(&mut s, j, ahora);
         assert_eq!(s.estado(), &esperado, "{j}: aplicar's state");
         assert_eq!(escrito, valor(&efectos(&efs)), "{j}: aplicar's effects");
+    }
+}
+
+// ------------------------------------------------------------------ modo --
+
+#[test]
+fn modo_reads_app_and_reel() {
+    assert!(matches!(modo("App"), Ok(Modo::App)));
+    assert!(matches!(modo("Reel"), Ok(Modo::Reel)));
+}
+
+#[test]
+fn an_unknown_modo_is_refused_naming_it() {
+    for nombre in ["", "app", "Video", "App "] {
+        assert!(
+            matches!(modo(nombre), Err(ErrorPuente::Modo(ref m)) if m == nombre),
+            "{nombre:?}: {:?}",
+            modo(nombre)
+        );
     }
 }

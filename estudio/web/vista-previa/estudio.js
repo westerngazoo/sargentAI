@@ -37,15 +37,16 @@ function mostrarError(e) {
   estado.textContent = e instanceof Error ? e.message : String(e);
 }
 
-// Applies `accion`; true when the Estudio accepted it. The wasm throws a
-// string naming the bad value, and the state is then unchanged.
+// Applies `accion`; true when the Estudio accepted it. The wasm throws an
+// Error naming the bad value, and the state is then unchanged.
 function enviar(accion) {
   if (!estudio) return false;
   try {
     const efectos = estudio.accion(JSON.stringify(accion), ahora());
+    estado.textContent = '';
     dibujarHasta = ahora() + TRANSICION_S;
     pedirCuadro();
-    atender(efectos);
+    atender(efectos).catch(mostrarError);
     return true;
   } catch (e) {
     mostrarError(e);
@@ -137,7 +138,7 @@ lienzo.addEventListener('pointercancel', soltar);
 try {
   await init();
   estudio = new Estudio('back_squat', CARGA_INICIAL, 'App');
-  atender(estudio.efectos());
+  atender(estudio.efectos()).catch(mostrarError);
   pedirCuadro();
 } catch (e) {
   mostrarError(e);

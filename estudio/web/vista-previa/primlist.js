@@ -5,9 +5,14 @@ const VERSION = 1;
 const ALINEACION = ['left', 'center', 'right']; // motoreel's Align, in order
 
 // Image units (x right, y up, centred) to canvas px on the 1080-wide canvas.
+// Mirrors `estudio::reparto::ESCALA` and `reparto::px`; change together.
 const ESCALA = 600;
 const px = (x) => x * ESCALA + 540;
 const py = (y) => 960 - y * ESCALA;
+
+// One decoder for every text: fatal on bad UTF-8, and a leading U+FEFF is
+// kept as text, as Rust's `str::from_utf8` keeps it.
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 // A cursor over the bytes that refuses to read past their end.
 class Lector {
@@ -41,7 +46,7 @@ class Lector {
 
   texto(n) {
     const en = this.tomar(n);
-    return new TextDecoder('utf-8', { fatal: true }).decode(this.bytes.subarray(en, en + n));
+    return UTF8.decode(this.bytes.subarray(en, en + n));
   }
 }
 
@@ -76,6 +81,8 @@ function leerSubtrazo(l) {
 
 function leerPrim(l) {
   const clase = l.u8();
+  // The kind is judged before the style is read, as Rust judges it.
+  if (clase > 5) throw new Error(`primitiva desconocida: ${clase}`);
   const estilo = leerEstilo(l);
   switch (clase) {
     case 0:
@@ -95,10 +102,8 @@ function leerPrim(l) {
       const cara = l.u32();
       return { clase: 'texto', estilo, en, tamano, alineacion: ALINEACION[a], cara, texto: l.texto(l.u32()) };
     }
-    case 5:
+    default: // 5, the only kind left
       return { clase: 'trazo', estilo, subtrazos: l.lista(l.u32(), () => leerSubtrazo(l)) };
-    default:
-      throw new Error(`primitiva desconocida: ${clase}`);
   }
 }
 
@@ -107,14 +112,17 @@ function leerPrim(l) {
  *
  * @param {Uint8Array} bytes the list as `Estudio.cuadro` returns it.
  * @returns {Array<object>} the primitives, in paint order.
- * @throws {Error} on a version other than 1, an unknown kind, fill, align
- *   or segment tag, a truncated list, invalid UTF-8, or trailing bytes.
+ * @throws {Error} on a truncated list (the 5-byte header is read whole
+ *   before its version is judged), a version other than 1, an unknown
+ *   kind, fill, align, closing byte or segment tag, invalid UTF-8, or
+ *   trailing bytes.
  */
 export function decodificar(bytes) {
   const l = new Lector(bytes);
   const version = l.u8();
+  const n = l.u32();
   if (version !== VERSION) throw new Error(`versión de primlist desconocida: ${version}`);
-  const prims = l.lista(l.u32(), () => leerPrim(l));
+  const prims = l.lista(n, () => leerPrim(l));
   if (l.pos !== bytes.byteLength) {
     throw new Error(`primlist con ${bytes.byteLength - l.pos} bytes de sobra`);
   }

@@ -38,7 +38,8 @@ pub enum ErrorPrimlist {
         indice: usize,
     },
     /// The primitive at `indice` holds a count, a text length or a face
-    /// that does not fit a `u32`.
+    /// that does not fit a `u32`; for a list of more than `u32::MAX`
+    /// primitives, `indice` is the list's length.
     #[error("la primitiva {indice} no cabe en un u32")]
     Grande {
         /// Its position in the list.
@@ -82,8 +83,9 @@ pub enum ErrorPrimlist {
 pub fn codificar(prims: &[Prim2]) -> Result<Vec<u8>, ErrorPrimlist> {
     let mut e = Escritor::default();
     e.byte(VERSION);
-    e.cuenta(prims.len())
-        .ok_or(ErrorPrimlist::Grande { indice: 0 })?;
+    e.cuenta(prims.len()).ok_or(ErrorPrimlist::Grande {
+        indice: prims.len(),
+    })?;
     for (indice, p) in prims.iter().enumerate() {
         escribir(&mut e, p).map_err(|falla| match falla {
             Falla::Degradado => ErrorPrimlist::Degradado { indice },
@@ -98,7 +100,8 @@ pub fn codificar(prims: &[Prim2]) -> Result<Vec<u8>, ErrorPrimlist> {
 ///
 /// # Errors
 /// [`ErrorPrimlist::Corta`] when the bytes end early (an empty input
-/// included), [`ErrorPrimlist::Sobrante`] when bytes follow the last record,
+/// included, and a length no `usize` holds, which only a 16-bit target
+/// meets), [`ErrorPrimlist::Sobrante`] when bytes follow the last record,
 /// and the variant naming an unknown version, kind, fill, alignment, closing
 /// byte or segment tag, or [`ErrorPrimlist::Utf8`] for a text that is not.
 pub fn decodificar(bytes: &[u8]) -> Result<Vec<Prim2>, ErrorPrimlist> {
@@ -367,6 +370,7 @@ fn leer(l: &mut Lector<'_>) -> Result<Prim2, ErrorPrimlist> {
             }
         }
         TEXTO => leer_texto(l, &style)?,
+        // CAMINO, the only kind left past the guard above.
         _ => {
             let n = l.u32()?;
             Prim2::Path {

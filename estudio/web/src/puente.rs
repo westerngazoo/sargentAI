@@ -17,7 +17,10 @@ use serde_json::{json, Value};
 pub enum ErrorPuente {
     /// The action is not JSON, or not one §2.13a names.
     #[error("acción ilegible: {0}")]
-    Json(String),
+    Json(#[from] serde_json::Error),
+    /// A mode other than `"App"` or `"Reel"`.
+    #[error("modo desconocido: {0}")]
+    Modo(String),
     /// A `Datos` action whose served answer does not parse.
     #[error(transparent)]
     Respuesta(#[from] ErrorRespuesta),
@@ -37,8 +40,7 @@ pub enum ErrorPuente {
 /// wrong type or a missing field; [`ErrorPuente::Respuesta`] for a `Datos`
 /// whose `descripcion` or `rango` does not parse as the library's.
 pub fn accion(json: &str) -> Result<Accion, ErrorPuente> {
-    let leida: AccionJson =
-        serde_json::from_str(json).map_err(|e| ErrorPuente::Json(e.to_string()))?;
+    let leida: AccionJson = serde_json::from_str(json)?;
     Ok(match leida {
         AccionJson::Girar(r) => Accion::Girar(r),
         AccionJson::VistaInicial => Accion::VistaInicial,
@@ -65,6 +67,18 @@ pub fn accion(json: &str) -> Result<Accion, ErrorPuente> {
             motivo: motivo.into(),
         },
     })
+}
+
+/// The mode `nombre` names: `"App"` or `"Reel"`.
+///
+/// # Errors
+/// [`ErrorPuente::Modo`] naming any other.
+pub fn modo(nombre: &str) -> Result<Modo, ErrorPuente> {
+    match nombre {
+        "App" => Ok(Modo::App),
+        "Reel" => Ok(Modo::Reel),
+        otro => Err(ErrorPuente::Modo(otro.to_owned())),
+    }
 }
 
 /// `efectos` as a JSON array, in order: each `{"PedirRango": {"ficha",
