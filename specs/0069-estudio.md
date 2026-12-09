@@ -475,17 +475,27 @@ exists, built from 69-j's own pieces so that none of it is thrown away
     - its style: stroke `r g b` (`u8`), `width` and `alpha` (`f32`), then
       the fill (`u8`: 0 none, 1 flat; when flat, `r g b` and `alpha`);
     - then the kind's points:
-      - polyline and edges carry a `u32` count first;
-      - text carries `at`, `size`, `align` (`u8`), `face` (`u32`), then its
-        UTF-8 bytes after a `u32` length;
+      - polyline and edges carry a `u32` count first (for edges, of
+        segments: each is two points);
+      - text carries `at`, `size`, `align` (`u8`: 0 left, 1 centre,
+        2 right), `face` (`u32`), then its UTF-8 bytes after a `u32` length;
       - a path carries its subpaths after a `u32` count. Each subpath is
-        `start`, `closed` (`u8`), then its segments after a `u32` count,
-        each a tag (`u8`: 0 line, 1 cubic) and its one or three points.
+        `start`, `closed` (`u8`: 0 or 1), then its segments after a `u32`
+        count, each a tag (`u8`: 0 line, 1 cubic) and its one or three
+        points.
+    - A style's fill is carried on every kind, as motoreel carries it;
+      only a path paints it.
   - `codificar(&[Prim2]) -> Result<Vec<u8>, ErrorPrimlist>` refuses a
-    gradient fill, which the Estudio never draws (its fields are motoreel's
-    and private).
+    gradient fill on any kind, which the Estudio never draws (its fields are
+    motoreel's and private), and a count, text length or face beyond `u32`;
+    each error names the first primitive at fault.
   - `decodificar(&[u8]) -> Result<Vec<Prim2>, ErrorPrimlist>` is the
-    contract the hosts' decoders follow, tested by a round trip.
+    contract the hosts' decoders follow, tested by a round trip. The header
+    is read whole before the version is judged; bytes that end early are
+    `Corta`, bytes after the last record `Sobrante`, and an unknown version,
+    kind, fill, alignment, closing byte or segment tag is refused naming
+    it. A count is the host's claim: nothing is reserved for it before its
+    bytes are read.
 - **`estudio-web`** (`estudio/web/`, a member of the `estudio` workspace, a
   `cdylib`). §2.13's exports, with the JSON for actions and effects in a
   pure `puente.rs` that tests without a browser:
@@ -506,7 +516,13 @@ exists, built from 69-j's own pieces so that none of it is thrown away
     answers at 60, 100 and 140 kg. `examples/vista_previa_datos.rs` writes
     that file with `fitai-core` exactly as the API computes them, so the
     preview needs no deployed backend. The live API predates 69-a.
-  - It draws a frame only when the state changes or playback runs.
+  - It draws a frame only while playback runs or for one second after an
+    accepted action (the layers' animations end within it). Strokes have
+    round caps and joins, as motoreel's SVG sink draws them.
+  - `pkg/` (wasm-pack's output) and `datos.json` are built, not committed:
+    `cargo run --example vista_previa_datos -- web/vista-previa/datos.json`
+    and `wasm-pack build web --target web --out-dir vista-previa/pkg`, from
+    `estudio/`.
 - **Where it is published:** an Artifact (private until the owner shares
   the link). Nothing in the infrastructure or CI changes. `wasm-pack` is a
   tool, not a dependency of the crate.
@@ -797,3 +813,8 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-05 — §2.13a and slice 69-p: a web preview built from 69-j's
   pieces (`primlist`, `estudio-web`), published as an Artifact (owner:
   high priority for the app).
+- 2026-12-09 — §2.13a at the 69-p build: edges count segments, the
+  alignment and closing bytes named, a closing byte other than 0 or 1 and a
+  count beyond `u32` refused, the header read whole before its version is
+  judged, the page's redraw window and strokes, and what is built rather
+  than committed.
