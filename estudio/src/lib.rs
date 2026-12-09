@@ -19,6 +19,7 @@ pub mod tablero;
 pub mod tempo;
 pub mod textos;
 pub mod tokens;
+pub mod transicion;
 
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
 pub use cuadro::{capas_del_cuadro, cuadro};

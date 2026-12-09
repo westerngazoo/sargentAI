@@ -2,8 +2,8 @@
 //! served frames, R-0069 AC18), and the window the camera holds in while the
 //! skin starts to open (AC7). Pure functions of the state and an instant.
 
-use crate::camara;
-use crate::estado::{Cambio, Capa, Estado};
+use crate::estado::Estado;
+use crate::{camara, transicion};
 
 /// The frames the Estudio asks for.
 pub const CUADROS: u16 = 61;
@@ -11,8 +11,8 @@ pub const CUADROS: u16 = 61;
 /// One repetition, seconds: 1.2 s down, 1.2 s up.
 pub const REPETICION_S: f64 = 2.4;
 
-/// The skin's opening, seconds. The camera holds through all of it until
-/// 69-g1 sets `Peel`'s stagger (motoreel-humano §7).
+/// The skin's opening (and closing), seconds; the camera holds for part of
+/// it ([`crate::transicion::RETENCION_S`]).
 pub const APERTURA_PIEL_S: f64 = 0.5;
 
 /// The depth `k` at `t`: the state's, or playback's (down while the phase
@@ -61,15 +61,10 @@ pub fn cuadro_en(e: &Estado, t: f64) -> Option<usize> {
     indice(profundidad_en(e, t), servidos)
 }
 
-/// Whether the camera holds at `t`: the skin is starting to open.
-pub(crate) fn retenida(e: &Estado, t: f64) -> bool {
-    matches!(e.cambio, Some(Cambio { desde: Capa::Piel, en }) if e.capa != Capa::Piel && t < en + APERTURA_PIEL_S)
-}
-
 /// The camera's azimuth at `t`: the held turns apply once the window passes.
 #[must_use]
 pub fn azimut_en(e: &Estado, t: f64) -> f64 {
-    if retenida(e, t) {
+    if transicion::retenida(e, t) {
         e.azimut
     } else {
         camara::envolver(e.azimut + e.giro_pendiente)

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 use crate::respuesta::Respuesta;
-use crate::{camara, limites, tempo};
+use crate::{camara, limites, tempo, transicion};
 
 /// What the lifter, the host or a reel script does.
 #[derive(Clone, Debug, PartialEq)]
@@ -177,7 +177,7 @@ pub fn aplicar(
 
 /// Folds the held turns into the azimuth once the camera no longer holds.
 fn plegar_giro(e: &mut Estado, ahora: f64) {
-    if e.giro_pendiente != 0.0 && !tempo::retenida(e, ahora) {
+    if e.giro_pendiente != 0.0 && !transicion::retenida(e, ahora) {
         e.azimut = camara::envolver(e.azimut + e.giro_pendiente);
         e.giro_pendiente = 0.0;
     }
@@ -187,7 +187,7 @@ fn girar(e: &mut Estado, delta: f64, ahora: f64) -> Result<(), ErrorAccion> {
     if !delta.is_finite() {
         return Err(ErrorAccion::Giro(delta));
     }
-    if tempo::retenida(e, ahora) {
+    if transicion::retenida(e, ahora) {
         // Wrapped, so enormous finite turns never overflow to infinity.
         e.giro_pendiente = camara::envolver(e.giro_pendiente + delta);
     } else {
@@ -201,7 +201,7 @@ fn girar(e: &mut Estado, delta: f64, ahora: f64) -> Result<(), ErrorAccion> {
 fn vista_inicial(e: &mut Estado, ahora: f64) -> Result<(), ErrorAccion> {
     let vista = camara::vista_inicial(&e.lugar.ejercicio)
         .ok_or_else(|| ErrorAccion::EjercicioDesconocido(e.lugar.ejercicio.clone()))?;
-    if tempo::retenida(e, ahora) {
+    if transicion::retenida(e, ahora) {
         e.giro_pendiente = camara::envolver(vista - e.azimut);
     } else {
         e.azimut = vista;
