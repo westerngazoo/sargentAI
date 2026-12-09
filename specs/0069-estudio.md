@@ -442,9 +442,8 @@ body `400` naming the field, no session `401`).
 
 ### 2.13 The Flutter host (slice 69-j)
 
-- `estudio-web`: a `cdylib` with `wasm-bindgen` exports: `nuevo(json) ->
-  Estudio`, `Estudio::accion(json, ahora) -> efectos_json`,
-  `Estudio::cuadro(t) -> Uint8Array`. Rejected alternative: raw
+- `estudio-web`: a `cdylib` with `wasm-bindgen` exports, as §2.13a built
+  them (69-p). Rejected alternative: raw
   `extern "C"` exports with hand-managed memory, which needs its own
   marshalling for every call (S-OQ-5).
 - `primlist.rs`: the frame as a little-endian binary list of `Prim2` (a
@@ -497,15 +496,26 @@ exists, built from 69-j's own pieces so that none of it is thrown away
     it. A count is the host's claim: nothing is reserved for it before its
     bytes are read.
 - **`estudio-web`** (`estudio/web/`, a member of the `estudio` workspace, a
-  `cdylib`). §2.13's exports, with the JSON for actions and effects in a
-  pure `puente.rs` that tests without a browser:
+  `cdylib`). Its `wasm-bindgen` class `Estudio`, each method a thin call
+  into a pure `puente.rs` that tests without a browser:
+  - `new(ejercicio, carga_kg, modo)` (`modo` `"App"` or `"Reel"`), then
+    `efectos()`, the opening's effects as JSON, `[]` once read;
+  - `accion(json, ahora) -> efectos_json`;
+  - `cuadro(t) -> Uint8Array`, the frame as a `primlist`;
+  - `reproduciendo()` and `profundidad(t)`, so the host knows when to keep
+    drawing and where the depth slider stands.
+  A refused call throws a JavaScript `Error` naming the cause, and the
+  state is unchanged. The JSON:
   - an action is `{"Girar": r}`, `{"Capa": "Musculo"}`, `"Reproducir"`,
     `"Pausar"`, `"VistaInicial"`, `{"Profundidad": k}`, `{"Carga": kg}`,
+    `{"MedirTiempo": s}`, `{"Cuerpo": "Estandar"}`,
     `{"Datos": {"ficha": n, "descripcion": {..}, "rango": {..}}}` or
-    `{"DatosFallidos": {"ficha": n, "motivo": "SinConexion"}}`;
+    `{"DatosFallidos": {"ficha": n, "motivo": m}}`, `m` being
+    `"SinConexion"`, `"Ilegible"` or `{"Campo": "bar_kg"}`: every `Accion`
+    and `Motivo`;
   - an effect is `{"PedirRango": {"ficha", "ejercicio", "cuerpo",
     "carga_kg", "cuadros"}}`.
-  An unreadable action is a typed error, never a panic.
+  An unreadable action or mode is a typed error, never a panic.
 - **The page** (`estudio/web/vista-previa/`) is plain HTML and JavaScript,
   with no framework and no build step beyond `wasm-pack build --target web`.
   - A canvas of 1080 × 2215 px, scaled to fit.
@@ -745,6 +755,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-02 | The figure's lengths and the work come from the server (`body_lengths`, `work_j`); the crate holds no anthropometric table and no `g`. | Architect review: deriving them in the crate is physics on the device, against R-0069 AC26 and OQ-1. |
 | 2026-12-02 | The crate asks for data through effects returned by `aplicar`. | Architect review: changing body, load or exercise needs a new range, and Dart may hold no Estudio logic (AC27). |
 | 2026-12-02 | Accepted, with every proposal of §5: AC26's wording, `estudio/` as its own workspace at the root, the arm exercises after a motoreel one-arm pose, colour on glúteo and cuádriceps only until `fisico` reviews the rest, the squat's 200 kg screen limit with the scale the test fixes, `wasm-bindgen` for the web. | Owner, 2026-12-02: «si, acepto las propuestas». |
+| 2026-12-09 | `estudio-web` exports `new(ejercicio, carga_kg, modo)` with `efectos()`, `reproduciendo()` and `profundidad(t)` beside `accion` and `cuadro`, in place of §2.13's `nuevo(json)`; the JSON carries every `Accion` and `Motivo`. | Built in 69-p and accepted by the architect's review: the opening's effects need a read after construction, the page needs to know when playback runs and where the slider stands, and three typed arguments say more than a JSON object. 69-j inherits this surface. |
 
 ## Changelog
 
@@ -818,3 +829,6 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   count beyond `u32` refused, the header read whole before its version is
   judged, the page's redraw window and strokes, and what is built rather
   than committed.
+- 2026-12-09 — 69-p's architect review: §2.13 and §2.13a name the wasm
+  surface as built (`new`, `efectos`, `accion`, `cuadro`, `reproduciendo`,
+  `profundidad`) and every action and motive the JSON carries.
