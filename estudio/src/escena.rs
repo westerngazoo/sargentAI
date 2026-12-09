@@ -82,8 +82,10 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
             derecha,
         } => {
             // fbf's `barrer_escenas`: each side from its own scene and
-            // finish, the other side painted by `Nada`, the x-ray side first
-            // (the halves are disjoint, so the order holds).
+            // finish, the other side painted by `Nada`. motoreel keeps a
+            // subpath with curves whole on its start point's side
+            // (`xray.rs`), so the halves can overlap at the line: the x-ray
+            // side goes first and the opaque side paints over it.
             let linea = Pt2 {
                 x: reparto::unidades(x_px, 0.0).x - en.x,
                 y: 0.0,

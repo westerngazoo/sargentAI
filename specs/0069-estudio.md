@@ -336,15 +336,23 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
     fbf's `linea_barrido`: three `monito-cian` veils (90, 40, 16 px at 0.06,
     0.12, 0.35) and a 5 px `monito-blanco` core, the figure region's height.
   - At and past the window's end, or with no change, the layer's end
-    state, byte for byte as before 69-g1. A change while another's window
-    runs starts from the layer it left, drawn whole (only the last change
-    is kept).
+    state, byte for byte as before 69-g1. Window bounds compare `t` with
+    `en + window`, the instant a caller names (`t − en` can round below
+    the window there). A change while another's window runs starts from
+    the layer it left, drawn whole (only the last change is kept); a turn
+    the replaced change was holding shows at once unless the new change
+    holds too, so the camera never turns back.
+  - A muscle layer without a scale draws nothing, so a change through it
+    leaves the figure blank for its window. No exercise served today lacks
+    a scale; the first that does needs this revisited.
 - **The held camera.** The camera holds only while a part's paint order can
   change: until every part's facets are lifting (motoreel-humano §7). The
   skin's facets start over the first 0.4 of their opening (its `pelado()`
   stagger, private there and copied here with that citation), after the
   ink's first 0.14, so all have started at `u = 0.14 + 0.4 · 0.86 = 0.484`;
-  the hold is `RETENCION_S` = 0.25 s (`u = 0.5`). Opening, it is the
+  the hold is `tempo::RETENCION_S` = 0.25 s (`u = 0.5`), checked against
+  that schedule when the crate builds. The hold lives in `tempo`, beside
+  `azimut_en`; `transicion` depends on `tempo`, never back. Opening, it is the
   window's first 0.25 s; closing, its last 0.25 s, where the facets land. A
   sweep does not hold the camera.
 - **Blink strip:** for each exercise, each layer, and the top, middle and
@@ -352,13 +360,21 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
   neighbours no part may jump in paint order without a camera reason. Prim2
   carries no part ids, so the check is on the painted image (owner,
   2026-12-09): each frame rasterized at 270 × 480, each pixel classed as
-  background, grey or one of twelve 30° hue sectors, and the share of the
-  figure's pixels whose class changes between neighbours stays under three
-  times the strip's median share. A faceted finish shades a part in bands
-  of one hue, so a turn changes values far more than classes (a raw colour
-  diff changes 80–98 % of the pixels every 5° and can never fail); a part
-  that jumps in paint order paints another hue over it. A test shows the
-  check fails on a frame painted in another layer's materials. The touched group's outline
+  background, grey or one of twelve 30° hue sectors. A frame blinks when
+  the share of the figure's pixels whose class differs from the same class
+  in both neighbours (a change that changes back) is over four times the
+  strip's median. A continuous 5° turn changes back only at edges; a part
+  that jumps for one frame does over its area. (A raw colour diff changes
+  80–98 % of the pixels every 5° and can never fail; a class diff between
+  neighbours misses a jump under ~60 % of the figure.) Measured on the
+  squat's nine clean strips the median is 0.007–0.009 (skin) and
+  0.022–0.026 (muscle, x-ray), the largest frame 2.6–3.4 times it.
+  Self-tests show the check fails on a frame painted in another layer's
+  materials and, on the skin, on a tenth of the primitives painted last.
+  **Limit:** on the muscle and x-ray layers that partial jump stays under
+  the clean strip's own peaks (translucent and glowing paint), so there
+  the check catches only a whole-figure blink; a part-level check needs
+  part ids in motoreel's output. The touched group's outline
   centroid and label anchor move continuously (AC6, 69-g2). A failing
   sector is reported to the owner (R-0069 AC8).
 - **Letters (no kerning):** the three faces keep their kerning in GPOS,
@@ -743,7 +759,7 @@ Each slice is one PR of 100–400 lines, tests first.
   served assumption, an exhaustive `match`; the reel's caption). *Tests:*
   every assumption has its sentence (AC17); the card's texts (AC14); no
   clinical word (AC20). The sentences need the owner's or `fisico`'s OK.
-- [ ] **69-g1. Camera and layers.** `transicion.rs`, the sweep in
+- [x] **69-g1. Camera and layers.** `transicion.rs`, the sweep in
   `escena`, the held camera of §2.10. *Tests:* the blink strip (AC8); the
   pelvis order at 35°, 55°, 125° (AC9); the animation instants and the
   held camera (AC7). AC6 (the touched outline) joins 69-g2.
@@ -880,3 +896,8 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-09 — §2.10 for 69-g1: the layer changes (`transicion.rs`), the
   sweep, the held camera of 0.25 s and the blink check on the image; the
   MVP's scope in the decision log (owner, 2026-12-09).
+- 2026-12-09 — 69-g1's architect review: the hold moves to `tempo` (no
+  cycle); window bounds on `en + window`; a held turn survives a reversal;
+  the blink check counts transients at four times the median, with its
+  limit on muscle and x-ray stated; a change through an unscaled muscle
+  layer noted.

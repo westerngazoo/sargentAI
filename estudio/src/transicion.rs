@@ -10,24 +10,6 @@ use crate::{grupos, reparto, tempo};
 /// The x-ray sweep's window, seconds (AC7).
 pub const BARRIDO_S: f64 = 0.6;
 
-/// How long the camera holds while the skin opens or closes, seconds: until
-/// every part's facets are lifting (motoreel-humano §7). The facets start
-/// over the first [`ESCALONADO`] of their opening, after the ink's first
-/// [`motoreel_humano::TINTA_SE_VA`]: all have started at
-/// `u = 0.14 + 0.4 · 0.86 = 0.484` of [`tempo::APERTURA_PIEL_S`], so the
-/// hold is half of it.
-pub const RETENCION_S: f64 = 0.25;
-
-/// motoreel-humano's `pelado()` stagger (`capas.rs`, private there): the
-/// share of the facets' opening over which they start, head to feet.
-const ESCALONADO: f64 = 0.4;
-
-// The hold covers every part's first facet: checked when the crate builds.
-const _: () = assert!(
-    RETENCION_S / tempo::APERTURA_PIEL_S
-        >= motoreel_humano::TINTA_SE_VA + ESCALONADO * (1.0 - motoreel_humano::TINTA_SE_VA)
-);
-
 /// What the figure draws at an instant.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Dibujo {
@@ -105,28 +87,14 @@ pub fn dibujo(e: &Estado, t: f64) -> Option<Dibujo> {
     }
 }
 
-/// Whether the camera holds at `t` (§2.10): opening the skin, the window's
-/// first [`RETENCION_S`]; closing it, its last, where the facets land. A
-/// sweep never holds.
-pub(crate) fn retenida(e: &Estado, t: f64) -> bool {
-    let Some(Cambio { desde, en }) = e.cambio else {
-        return false;
-    };
-    let d = t - en;
-    match (desde, e.capa) {
-        (Capa::Piel, Capa::Musculo) => (0.0..RETENCION_S).contains(&d),
-        (Capa::Musculo, Capa::Piel) => {
-            (tempo::APERTURA_PIEL_S - RETENCION_S..tempo::APERTURA_PIEL_S).contains(&d)
-        }
-        _ => false,
-    }
-}
-
-/// `t`'s progress in `[0, 1)` through the window of `ventana` s from `en`;
-/// `None` outside it.
+/// `t`'s progress in `[0, 1]` through the window of `ventana` s from `en`;
+/// `None` at its end and outside it.
 fn progreso(t: f64, en: f64, ventana: f64) -> Option<f64> {
-    let s = (t - en) / ventana;
-    (0.0..1.0).contains(&s).then_some(s)
+    // Against the window's end as `en + ventana`, as `tempo::retenida`:
+    // `t − en` can round below `ventana` at that very instant.
+    (en..en + ventana)
+        .contains(&t)
+        .then(|| ((t - en) / ventana).min(1.0))
 }
 
 /// `3s² − 2s³`: eased in and out, `½` at `½`.

@@ -23,8 +23,8 @@ use std::thread;
 
 use estudio::camara::{self, envolver, pelvis_encima};
 use estudio::reparto::{px, FIGURA_X, FIGURA_Y, VISTA};
-use estudio::tempo::{azimut_en, cuadro_en, APERTURA_PIEL_S};
-use estudio::transicion::{dibujo, Dibujo, BARRIDO_S, RETENCION_S};
+use estudio::tempo::{azimut_en, cuadro_en, APERTURA_PIEL_S, RETENCION_S};
+use estudio::transicion::{dibujo, Dibujo, BARRIDO_S};
 use estudio::{ajuste, cuadro, grupos, pose, tokens, Accion, Capa, Estado, Respuesta};
 use garust::pga::Point;
 use motoreel::{FrameSink, Paint, PpmSink, Prim2, Rgb, Seg};
@@ -337,6 +337,25 @@ fn past_its_window_a_change_draws_its_layer_s_end_state() {
     }
 }
 
+/// At the window's exact end the layer's end state is drawn, wherever the
+/// change happened: `(t − en) / ventana` rounds below 1 for some `en`
+/// (architect review of 69-g1, finding 4).
+#[test]
+fn at_the_window_s_exact_end_the_change_draws_its_layer_s_end_state() {
+    for (desde, hacia) in CAMBIOS {
+        for en in [3.7, EN, 1234.567] {
+            let e = hacer(&en_capa(desde, 0.5), Accion::Capa(hacia), en);
+            let t = en + ventana(desde, hacia);
+            assert_uno(
+                dibujo(&e, t),
+                hacia,
+                capas_de(&e, hacia, t),
+                &format!("{desde:?} → {hacia:?} changed at {en}, drawn at {t}"),
+            );
+        }
+    }
+}
+
 #[test]
 fn with_no_change_the_layer_draws_its_end_state() {
     let e = en_capa(Capa::Piel, 0.5);
@@ -506,6 +525,28 @@ fn closing_the_skin_holds_the_camera_for_its_last_quarter_second() {
     }
 }
 
+/// A turn held while the skin opens, then the skin closing again: the turn
+/// is never taken back. Before the fix the held turn showed until the
+/// closing's hold began, vanished for it, and came back (architect review
+/// of 69-g1, finding 1).
+#[test]
+fn reversing_while_a_turn_is_held_never_turns_the_camera_back() {
+    let e = cambiado(Capa::Piel, Capa::Musculo, 0.5);
+    let az = e.azimut;
+    let girado = hacer(&e, Accion::Girar(0.3), EN + 0.1);
+    let vuelto = hacer(&girado, Accion::Capa(Capa::Piel), EN + 0.2);
+    let mut t = EN + 0.2;
+    while t < EN + 1.2 {
+        assert_cerca(
+            azimut_en(&vuelto, t),
+            envolver(az + 0.3),
+            1e-12,
+            &format!("the turn shown at {t}"),
+        );
+        t += 0.01;
+    }
+}
+
 #[test]
 fn a_sweep_never_holds_the_camera() {
     for (desde, hacia) in BARRIDOS {
@@ -662,6 +703,63 @@ fn cian_en(e: &Estado, t: f64) -> usize {
         .iter()
         .filter(|r| r.color == cian)
         .count()
+}
+
+/// Mid-sweep, away from the line, each side is its layer's own image: the
+/// new layer left of the line, the old one right of it (architect review
+/// of 69-g1, finding 5). Rasterized at half the canvas; the band of ±50
+/// canvas px around the line (its veils, the halves' overlap) is left out.
+#[test]
+fn mid_sweep_each_side_of_the_line_is_its_own_layer_s_image() {
+    const RASTER: (u32, u32) = (540, 960);
+    let ancho = RASTER.0;
+    for (desde, hacia) in BARRIDOS {
+        let e = cambiado(desde, hacia, 0.5);
+        let t = EN + BARRIDO_S / 2.0;
+        let (x_px, _, _) = barrido(dibujo(&e, t), "mid-sweep");
+        let cuadros = [
+            figura(&e, t),
+            figura(&en_capa(hacia, 0.5), t),
+            figura(&en_capa(desde, 0.5), t),
+        ];
+        let [mezcla, nueva, vieja] = <[Vec<u8>; 3]>::try_from(rasterizar(
+            &format!("lados-{desde:?}-{hacia:?}"),
+            RASTER,
+            &cuadros,
+        ))
+        .expect("three frames");
+        let (mut izquierda, mut derecha, mut figura_vista) = (0_u32, 0_u32, 0_u32);
+        for (i, ((m, n), v)) in mezcla
+            .chunks_exact(3)
+            .zip(nueva.chunks_exact(3))
+            .zip(vieja.chunks_exact(3))
+            .enumerate()
+        {
+            let columna = u32::try_from(i).expect("a 540 × 960 raster") % ancho;
+            let x = 2.0 * (f64::from(columna) + 0.5);
+            if (x - x_px).abs() <= 50.0 {
+                continue;
+            }
+            let esperado = if x < x_px { n } else { v };
+            figura_vista += u32::from(esperado != [0, 0, 0]);
+            if m != esperado {
+                if x < x_px {
+                    izquierda += 1;
+                } else {
+                    derecha += 1;
+                }
+            }
+        }
+        assert!(
+            figura_vista > 0,
+            "premise: {desde:?} → {hacia:?} draws a figure"
+        );
+        assert_eq!(
+            (izquierda, derecha),
+            (0, 0),
+            "{desde:?} → {hacia:?}: pixels unlike the new layer (left) or the old (right)"
+        );
+    }
 }
 
 #[test]
@@ -873,39 +971,61 @@ fn clase(pixel: &[u8]) -> u8 {
     2 + sector.min(11)
 }
 
-/// The share of the figure's pixels (not the black background in either
-/// frame) whose class ([`clase`]) differs between `a` and `b`.
-fn parte_cambiada(a: &[u8], b: &[u8]) -> f64 {
-    let (mut figura, mut cambian) = (0_u32, 0_u32);
-    for (pa, pb) in a.chunks_exact(3).zip(b.chunks_exact(3)) {
-        if pa != [0, 0, 0] || pb != [0, 0, 0] {
-            figura += 1;
-            cambian += u32::from(clase(pa) != clase(pb));
-        }
-    }
-    assert!(figura > 0, "premise: a figure is drawn");
-    f64::from(cambian) / f64::from(figura)
+/// For each frame of a full turn, the share of the figure's pixels (not
+/// the background in all three frames) whose class ([`clase`]) differs from
+/// the same class in both neighbours: a pixel that changes and changes
+/// back. A continuous 5° turn does that only at edges; a part that jumps in
+/// paint order for one frame does it over its whole area (architect review
+/// of 69-g1, finding 2).
+fn transitorios(rasters: &[Vec<u8>]) -> Vec<f64> {
+    let n = rasters.len();
+    (0..n)
+        .map(|i| {
+            let (antes, ahora, despues) = (
+                &rasters[(i + n - 1) % n],
+                &rasters[i],
+                &rasters[(i + 1) % n],
+            );
+            let (mut figura, mut vuelven) = (0_u32, 0_u32);
+            for ((a, b), c) in antes
+                .chunks_exact(3)
+                .zip(ahora.chunks_exact(3))
+                .zip(despues.chunks_exact(3))
+            {
+                if a != [0, 0, 0] || b != [0, 0, 0] || c != [0, 0, 0] {
+                    figura += 1;
+                    let (ka, kb, kc) = (clase(a), clase(b), clase(c));
+                    vuelven += u32::from(ka == kc && kb != ka);
+                }
+            }
+            assert!(figura > 0, "premise: a figure is drawn");
+            f64::from(vuelven) / f64::from(figura)
+        })
+        .collect()
 }
 
-/// The indices `i` of `partes` (the change from frame `i` to `i + 1`) over
-/// three times their median.
+/// The frames whose transient share is over [`VECES_MEDIANA`] times the
+/// strip's median, and that median.
 fn picos(partes: &[f64]) -> (f64, Vec<usize>) {
     let n = partes.len();
     let mut ordenadas = partes.to_vec();
     ordenadas.sort_by(f64::total_cmp);
-    let mediana = f64::midpoint(ordenadas[n / 2 - 1], ordenadas[n / 2]);
-    let picos = (0..n).filter(|&i| partes[i] > 3.0 * mediana).collect();
+    let mediana = if n.is_multiple_of(2) {
+        f64::midpoint(ordenadas[n / 2 - 1], ordenadas[n / 2])
+    } else {
+        ordenadas[n / 2]
+    };
+    let picos = (0..n)
+        .filter(|&i| partes[i] > VECES_MEDIANA * mediana)
+        .collect();
     (mediana, picos)
 }
 
-/// The change between neighbours of `rasters`, wrapping the last to the
-/// first.
-fn partes(rasters: &[Vec<u8>]) -> Vec<f64> {
-    let n = rasters.len();
-    (0..n)
-        .map(|i| parte_cambiada(&rasters[i], &rasters[(i + 1) % n]))
-        .collect()
-}
+/// The peak threshold over the median. Measured on the squat's nine clean
+/// strips: the median is 0.007–0.009 (skin) and 0.022–0.026 (muscle,
+/// x-ray), the largest frame 2.6–3.4 times it (3 failed the skin's clean
+/// strip at k = 0).
+const VECES_MEDIANA: f64 = 4.0;
 
 /// The failing sectors of `capa`'s strip at depth `k`: a frame every 5° over
 /// a full turn from the initial view, each turned by `Accion::Girar` at an
@@ -920,7 +1040,7 @@ fn sectores_que_parpadean(capa: Capa, k: f64) -> Vec<String> {
         })
         .collect();
     let rasters = rasterizar(&format!("tira-{capa:?}-{k}"), RASTER_TIRA, &cuadros);
-    let partes = partes(&rasters);
+    let partes = transitorios(&rasters);
     let (mediana, picos) = picos(&partes);
     let grados = |i: usize| {
         let i = u32::try_from(i).expect("72 frames");
@@ -931,10 +1051,9 @@ fn sectores_que_parpadean(capa: Capa, k: f64) -> Vec<String> {
         .map(|i| (i, partes[i]))
         .map(|(i, p)| {
             format!(
-                "{capa:?}, k = {k}: {}° → {}° changes {:.1} % of the figure's pixels, \
-                 over 3 × the strip's median {:.1} %",
+                "{capa:?}, k = {k}: at {}° {:.1} % of the figure's pixels change and \
+                 change back, over {VECES_MEDIANA} × the strip's median {:.1} %",
                 grados(i),
-                grados(i + 1),
                 100.0 * p,
                 100.0 * mediana
             )
@@ -965,28 +1084,73 @@ fn every_5_degrees_over_a_full_turn_no_part_blinks_in_any_layer_or_depth() {
     );
 }
 
-/// The check can fail: a strip with one frame from another layer (a whole
-/// figure repainted in other materials, the worst blink) shows its two
-/// changes as peaks, and the true strip around it does not.
-#[test]
-fn the_blink_check_catches_a_frame_painted_in_other_materials() {
-    let base = en_capa(Capa::Musculo, 0.5);
-    let otra = en_capa(Capa::Piel, 0.5);
+/// Twelve frames 5° apart from `base`'s view, frame 6 replaced by
+/// `sexto(frame 6)`; the transient shares of the eleven inner frames (the
+/// strip is not a full turn: its ends have no true neighbour).
+fn tira_con_sexto(
+    base: &Estado,
+    sexto: impl Fn(Vec<Prim2>) -> Vec<Prim2>,
+    nombre: &str,
+) -> Vec<f64> {
     let cuadros: Vec<Vec<Prim2>> = (0..12_u32)
         .map(|i| {
-            let e = if i == 6 { &otra } else { &base };
             let giro = f64::from(i * PASO_GRADOS).to_radians();
-            figura(&hacer(e, Accion::Girar(giro), EN), EN)
+            let prims = figura(&hacer(base, Accion::Girar(giro), EN), EN);
+            if i == 6 {
+                sexto(prims)
+            } else {
+                prims
+            }
         })
         .collect();
-    // Twelve frames are not a full turn: the last change (back to 0°) is
-    // not a neighbour's and is left out.
-    let mut partes = partes(&rasterizar("autoprueba", RASTER_TIRA, &cuadros));
-    partes.pop();
+    let partes = transitorios(&rasterizar(nombre, RASTER_TIRA, &cuadros));
+    partes[1..11].to_vec()
+}
+
+/// The check can fail on the worst blink: one frame painted in another
+/// layer's materials.
+#[test]
+fn the_blink_check_catches_a_frame_painted_in_other_materials() {
+    let partes = tira_con_sexto(
+        &en_capa(Capa::Musculo, 0.5),
+        |_| {
+            let giro = f64::from(6 * PASO_GRADOS).to_radians();
+            figura(
+                &hacer(&en_capa(Capa::Piel, 0.5), Accion::Girar(giro), EN),
+                EN,
+            )
+        },
+        "autoprueba-capa",
+    );
     let (_, picos) = picos(&partes);
     assert_eq!(
         picos,
-        vec![5, 6],
-        "the changes into and out of frame 6: {partes:?}"
+        vec![5],
+        "frame 6 (index 5 of the inner ten): {partes:?}"
+    );
+}
+
+/// The check catches a part that jumps in paint order on the skin: a tenth
+/// of frame 6's primitives, from 30 % into the paint order, painted last.
+/// On the muscle and x-ray layers the same jump stays under the clean
+/// strip's own peaks (SPEC-0069 §2.10, the blink strip's limit).
+#[test]
+fn the_blink_check_catches_a_part_jumping_in_paint_order_on_the_skin() {
+    let partes = tira_con_sexto(
+        &en_capa(Capa::Piel, 0.5),
+        |mut prims| {
+            let n = prims.len();
+            let desde = n * 3 / 10;
+            let tramo: Vec<Prim2> = prims.drain(desde..desde + n / 10).collect();
+            prims.extend(tramo);
+            prims
+        },
+        "autoprueba-salto",
+    );
+    let (_, picos) = picos(&partes);
+    assert_eq!(
+        picos,
+        vec![5],
+        "frame 6 (index 5 of the inner ten): {partes:?}"
     );
 }
