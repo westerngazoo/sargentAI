@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use crate::ajuste::ErrorFigura;
 use crate::respuesta::Respuesta;
 
 /// A request's number. The crate issues them; an answer carrying any other
@@ -59,6 +60,16 @@ pub enum Motivo {
     Ilegible,
 }
 
+/// The figure's place on the canvas for a body (SPEC-0069 §2.10, 69-f3),
+/// computed by [`crate::colocacion::colocacion`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Colocacion {
+    /// The scale at the orbit's centre, px per metre.
+    pub px_por_m: f64,
+    /// The floor's height on the canvas, px (y down).
+    pub piso_px: f64,
+}
+
 /// The exercise on screen, its load, and its answers.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Lugar {
@@ -68,6 +79,10 @@ pub struct Lugar {
     pub carga_kg: f64,
     /// The last answer drawn; kept while a new one is pending.
     pub vigente: Option<Arc<Respuesta>>,
+    /// `vigente`'s place, computed once when it was accepted (it reads the
+    /// body alone, so every frame shares it), or why its figure cannot be
+    /// placed (AC12).
+    pub colocada: Option<Result<Colocacion, ErrorFigura>>,
     /// The request in flight, if any.
     pub pedido: Option<Ficha>,
     /// The last request's failure, if it failed.

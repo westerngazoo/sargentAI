@@ -27,8 +27,8 @@ pub const VISTA: (f64, f64) = (1.8, 3.2);
 pub const ESCALA: f64 = 600.0;
 /// The figure's region, px: x.
 pub const FIGURA_X: (f64, f64) = (92.0, 988.0);
-/// The figure's region, px: y (down).
-pub const FIGURA_Y: (f64, f64) = (250.0, 940.0);
+/// The figure's region, px: y (down), the whole scene band (69-f3).
+pub const FIGURA_Y: (f64, f64) = (250.0, 960.0);
 
 /// `p` (image units, centred, y up) in canvas px (y down).
 #[must_use]
@@ -90,10 +90,10 @@ pub const ESCENA: Franja = Franja {
     desde_pt: 134.0,
     hasta_pt: 392.0,
 };
-/// The help pill, inside the scene.
+/// The help pill, in the app bar under its title, off the figure (69-f3).
 pub const PASTILLA: Franja = Franja {
-    desde_pt: 348.0,
-    hasta_pt: 378.0,
+    desde_pt: 96.0,
+    hasta_pt: 126.0,
 };
 /// The layer control.
 pub const CAPAS: Franja = Franja {

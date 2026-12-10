@@ -23,6 +23,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use estudio::camara::camara;
+use estudio::colocacion::colocacion;
 use estudio::escala::{escala, nivel, PASOS};
 use estudio::letras::{con_unidad, texto, Cara};
 use estudio::reparto::{ESCALA, LIENZO, VISTA};
@@ -48,10 +49,6 @@ const GIRO: (f64, f64) = (5.4, 6.4);
 const REPRODUCIR_S: f64 = 6.5;
 const REMATE_S: f64 = 16.2;
 const TARJETA_S: f64 = 26.4;
-/// `escena.rs`'s placement (crate-private there): the floor at 920 px,
-/// 300 px per metre at the orbit's centre.
-const PISO_PX: f64 = 920.0;
-const PX_POR_M: f64 = 300.0;
 
 const ROJO: Rgb = Rgb {
     r: 255,
@@ -252,8 +249,10 @@ fn texto_centrado(p: &mut Vec<Prim2>, s: &str, y: f64, color: Rgb) {
 /// knee, projected with the figure's own camera and placement.
 fn vectores(p: &mut Vec<Prim2>, e: &Estado, r: &Rango, k: usize, t: f64) -> Res<()> {
     let (cx, cy) = punto(r, 0, "hip")?;
-    let camara_ = camara([0.0, cy, cx], tempo::azimut_en(e, t));
-    let desplaza = at(LIENZO.0 / 2.0, PISO_PX - cy * PX_POR_M);
+    let colocada = colocacion(r)?;
+    let camara_ = camara([0.0, cy, cx], tempo::azimut_en(e, t), colocada.px_por_m);
+    let (x, y) = colocada.centro_px([0.0, cy, cx]);
+    let desplaza = at(x, y);
     let proyecta = |adelante: f64, arriba: f64| -> Option<Pt2> {
         let q = pga::Point::new(0.0, arriba, adelante).transform(&camara_.pose.inverse());
         camara_.projection.project(&q).map(|q| Pt2 {

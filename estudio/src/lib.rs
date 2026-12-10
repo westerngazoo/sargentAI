@@ -4,6 +4,7 @@
 mod accion;
 pub mod ajuste;
 pub mod camara;
+pub mod colocacion;
 mod cuadro;
 pub mod escala;
 mod escena;
@@ -11,6 +12,7 @@ mod estado;
 pub mod grupos;
 pub mod letras;
 pub mod limites;
+mod montaje;
 pub mod pose;
 pub mod primlist;
 pub mod reparto;
@@ -23,7 +25,7 @@ pub mod transicion;
 
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
 pub use cuadro::{capas_del_cuadro, cuadro};
-pub use estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
+pub use estado::{Cambio, Capa, Colocacion, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 
 pub use respuesta::{
     Articulacion, Descripcion, ErrorRespuesta, Fin, Fotograma, Fuente, GrupoControl,

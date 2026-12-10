@@ -103,11 +103,11 @@ const MARCADOR_PT: (f64, f64, f64) = (2.0, 17.0, 3.0);
 /// The gap between «fuera de escala» and its meter, pt.
 const MARCA_HUECO_PT: f64 = 8.0;
 /// The pill's top and height, pt.
-const PASTILLA_PT: (f64, f64) = (348.0, 30.0);
+const PASTILLA_PT: (f64, f64) = (96.0, 30.0);
 /// The pill's side padding, pt.
 const PASTILLA_RELLENO_PT: f64 = 14.0;
 /// The pill's baseline, pt.
-const PASTILLA_BASE_PT: f64 = 368.5;
+const PASTILLA_BASE_PT: f64 = 116.5;
 /// The legend's baseline, pt: no glyph of it descends, so it ends above the
 /// reel limit (1460 px).
 const LEYENDA_BASE_PT: f64 = 566.0;
