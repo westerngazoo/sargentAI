@@ -37,9 +37,6 @@ pub fn envolver(azimut: f64) -> f64 {
 pub(crate) const DISTANCIA_M: f64 = 4.3;
 /// The camera's elevation (R-0069 OQ-9).
 pub(crate) const ELEVACION: f64 = 1.0;
-/// The figure's scale at the orbit's centre, px per metre: a standing body up
-/// to 2.27 m fits the figure's region (`reparto`).
-pub(crate) const PX_POR_M: f64 = 300.0;
 
 /// Whether the skin's pelvis is painted over the torso (R-0069 AC9): when the
 /// camera is behind the figure's frontal plane, azimuth in (90°, 270°).
@@ -50,15 +47,17 @@ pub fn pelvis_encima(azimut: f64) -> bool {
 }
 
 /// The orbit camera about `centro` (world, m) at `azimut` (rad, 0 the front),
-/// 4.3 m away and 1° up, its scale 300 px per metre at the centre. Prior art:
-/// fbf's `Columna::camara_arco`.
+/// 4.3 m away and 1° up, its scale `px_por_m` px per metre at the centre
+/// (`colocacion` fits it to the body). `px_por_m` must be finite and positive:
+/// `Camera::pinhole` does not check its focal. Prior art: fbf's
+/// `Columna::camara_arco`.
 #[must_use]
-pub fn camara(centro: [f64; 3], azimut: f64) -> Camera {
+pub fn camara(centro: [f64; 3], azimut: f64, px_por_m: f64) -> Camera {
     let giro = Motor3::rotor(azimut, Pga3::basis(0b0101));
     let inclina = Motor3::rotor(-ELEVACION.to_radians(), Pga3::basis(0b0110));
     let pose = Motor3::translator(centro[0], centro[1], centro[2])
         .compose(&giro)
         .compose(&inclina)
         .compose(&Motor3::translator(0.0, 0.0, DISTANCIA_M));
-    Camera::pinhole(pose, PX_POR_M / reparto::ESCALA * DISTANCIA_M)
+    Camera::pinhole(pose, px_por_m / reparto::ESCALA * DISTANCIA_M)
 }

@@ -65,7 +65,9 @@ and `mobile/`, with its own `Cargo.lock` and a copy of the backend's
 | `limites.rs` | The largest load the screen allows, per exercise (AC16). |
 | `vs.rs` | The VS muscle groups and their exercises (AC24, AC25). |
 | `camara.rs` | The orbit camera and the pelvis order (AC8, AC9). |
+| `colocacion.rs` | Where the figure goes and how big: its scale fitted to the served body (69-f3). |
 | `escena.rs` | One figure's motoreel scene for a state and an instant. |
+| `montaje.rs` | The figure's motoreel objects in motoreel-humano's contract order, in the toy's materials (69-f3: shared by `escena` and `colocacion`). |
 | `tablero.rs`, `tarjeta.rs`, `controles.rs`, `hoja.rs` | The 2D pieces: board, card, controls, «Cómo se calcula». |
 | `letras.rs` | Text as glyph outlines from the embedded fonts. |
 | `reparto.rs` | The layout of `fbf/docs/estudio/README.md`, in canvas px (AC21). |
@@ -124,6 +126,7 @@ pub struct Lugar {
     pub ejercicio: String,
     pub carga_kg: f64,                   // this place's load, within limites.rs
     pub vigente: Option<Arc<Respuesta>>, // the last answer drawn
+    pub colocada: Option<Result<Colocacion, ErrorFigura>>, // vigente's place, once (69-f3, §2.10)
     pub pedido: Option<Ficha>,           // the request in flight, if any
     pub fallo: Option<Motivo>,           // the last request's failure, shown as AC12 shows a refusal
 }
@@ -303,9 +306,60 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
 ### 2.10 Camera, pelvis order, layers, letters
 
 - The orbit camera is motoreel's `Camera` around the figure's hip, at a
-  fixed distance and 1° of elevation. The squat's initial azimuth is 125°
+  fixed distance (4.3 m) and 1° of elevation, its focal set by the scale
+  `colocacion` fits. The squat's initial azimuth is 125°
   (`reparto.rs`); each exercise added later states its own. `vista_inicial`
   restores it.
+- **Placement and scale (69-f3, `colocacion.rs`).** The figure's region is
+  `FIGURA_X` × `FIGURA_Y` = 92–988 × 250–960 px: the whole scene band
+  (134–392 pt is 249–964 px), since the pill no longer sits in it (§2.11a).
+  `colocacion(&Rango) -> Result<Colocacion, ErrorFigura>` gives
+  `Colocacion { px_por_m, piso_px }`: the scale at the orbit's centre and the
+  floor's height on the canvas. The orbit's centre (the first served hip)
+  goes to `(540, piso_px − hip height · px_por_m)`.
+  - The scale is the largest at which the body standing upright (ankle at the
+    first frame's, legs straight, trunk and head vertical, arms forward) and
+    a 2.2 m bar within 0.3 of the leg (`thigh` + `shank`) of its hip's
+    vertical fit the region from every
+    azimuth, with the lowest point on the region's bottom. Each point of that
+    figure (the vertices of its skin's ink hulls, its outermost surface) is
+    bounded over the whole orbit by its radius `r` about the vertical through
+    the upright hip and its height `h` over that hip: with `D` = 4.3 m and
+    `e` = 1°, `A = D − |h| sin e`, `B = r cos e`, its half-width is at most
+    `D · r / √(A² − B²)` (the exact maximum over the azimuth for `h ≥ 0`, an
+    upper bound below the hip) and its rise and drop at most
+    `D · (±h cos e + r sin e) / (A − B)`. `A > B` always: motoreel-humano
+    takes lengths within 0.5–2 times its own, so no point is near the orbit's
+    4.3 m.
+  - It is computed from the served body only (its lengths and its ankle),
+    with the bar assumed whether served or not. So it is one scale per body:
+    equal for every load, depth and turn, and the figure never breathes.
+    `aplicar` computes it once, when it accepts an answer (`Accion::Datos`),
+    into `Lugar::colocada` beside `vigente`; every frame reads it (one
+    placement costs about 4 ms, a frame 15–30 ms, natively in release).
+  - The bounds are about the upright hip's vertical, not the orbit's centre
+    (the first served hip): that hip moves with the load, so a place
+    measured about it would move too.
+  - **The squat's premise:** no served frame rises above the upright body,
+    and none reaches farther from the hip's vertical than the bar's end; the
+    served bar stays within 0.3 of the leg of the first frame's ankle (a
+    near-empty bar reaches farthest, 0.257 of it at every height measured,
+    1.40–2.20 m). The tests check
+    it on the squat; each exercise added checks it again, as it states its
+    `vista_inicial`.
+  - The served frames lean a few degrees and their hip sits a few cm in front
+    of the ankle, where the upright body stands over it: every point's radius
+    gets 0.05 m of room for that.
+  - Measured on the squat (0, 100 and 250 kg; every 15°, three depths, every
+    layer) it fills the region: a short body to its width (the bar's), a tall
+    one to its height, 3–4 px under the top and 10–13 px over the bottom. In
+    px per m, 1.55 m is 379 (+26 %), 1.75 m 374 (+25 %), and 1.95 m 334
+    (+11 %); the fixed scale was 300.
+  - **VS (69-i)** draws two figures, each in its half of the region. They
+    must share one scale and one floor: the smaller of their two scales (the
+    larger body's), so that equal lengths look equal (owner, 2026-12-10).
+    With one body for both (AC24) the two are equal already; the region
+    becomes `colocacion`'s parameter then.
 - `pelvis_encima` is true when the camera is behind the figure's frontal
   plane (azimuth in (90°, 270°), 0° the front), false otherwise. Tested at
   35° (three-quarter front: the shorts must not cover the hands), 55° and
@@ -439,7 +493,10 @@ weights draw in those. Every height below is phone pt, the README's unit.
   - In `Musculo`, when the opposite group holds the joint, the bar shows
     what the figure shows (§2.7: the extensor at step 0): an empty fill at
     step 0. The number stays the real `|M|` (owner, 2026-12-05).
-- **The pill.** It sits at 348–378 pt, centred, on its own background:
+- **The pill.** It sits at 96–126 pt, centred, in the app bar under its
+  title, which keeps 44–96 pt (the host draws it; the crate draws nothing
+  there). It sat at 348–378 pt over the figure's feet until 69-f3 (owner,
+  2026-12-10). Its background:
   - a fully rounded rectangle in `monito-marino` with a 1 pt `monito-dial-apagado`
     border, 14 pt of padding;
   - its text Saira 16 pt in `monito-gris`.
@@ -759,6 +816,12 @@ Each slice is one PR of 100–400 lines, tests first.
   served assumption, an exhaustive `match`; the reel's caption). *Tests:*
   every assumption has its sentence (AC17); the card's texts (AC14); no
   clinical word (AC20). The sentences need the owner's or `fisico`'s OK.
+- [x] **69-f3. A bigger figure, the pill off its feet.** `colocacion`,
+  the region to 960 px, the pill in the app bar (§2.10, §2.11a; owner,
+  2026-12-10). *Tests:* every 15°, at three depths, three heights and in
+  every layer, the figure stays in its region, fills at least 90 % of the
+  dimension that limits it, and never meets the pill; one scale per body
+  across loads; the floor on the region's bottom; a missing length refused.
 - [x] **69-g1. Camera and layers.** `transicion.rs`, the sweep in
   `escena`, the held camera of §2.10. *Tests:* the blink strip (AC8); the
   pelvis order at 35°, 55°, 125° (AC9); the animation instants and the
@@ -817,6 +880,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-09 | `estudio-web` exports `new(ejercicio, carga_kg, modo)` with `efectos()`, `reproduciendo()` and `profundidad(t)` beside `accion` and `cuadro`, in place of §2.13's `nuevo(json)`; the JSON carries every `Accion` and `Motivo`. | Built in 69-p and accepted by the architect's review: the opening's effects need a read after construction, the page needs to know when playback runs and where the slider stands, and three typed arguments say more than a JSON object. 69-j inherits this surface. |
 | 2026-12-09 | The MVP is the squat-only Estudio in the Flutter app on the web, the phone's browser included; native after it (ADR 0003). VS (69-i) and R-0067's own body are not in it. The figure may grow and the pill move off its feet (69-f2a's layout changes). The API is redeployed when 69-j needs it. The preview's fonts are bundled, with their licence, and Google Fonts is not requested. | Owner, 2026-12-09: «va con tus recomendaciones». |
 | 2026-12-09 | 69-g1: the reverse changes animate too; a change to or from `RayosX` is the sweep alone; the blink check is on the painted image; the camera holds 0.25 s. | Owner, 2026-12-09, accepting the 69-g1 outline's recommendations. motoreel exposes no part ids in its output; the hold comes from motoreel-humano's own schedule. |
+| 2026-12-10 | 69-f3: the pill moves to the app bar under the title; the figure takes the whole scene band; its scale is fitted to each body, computed once per answer from the body alone, fixed across load, depth and turn. A future VS needs one shared scale for both figures. | Owner, 2026-12-10, accepting the 69-f3 outline's recommendations (a, a). Measured: the bar sets the width, the scene band the height, and the pill sat on the floor line, so any real gain needs the pill out of the scene. |
 
 ## Changelog
 
@@ -901,3 +965,11 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   the blink check counts transients at four times the median, with its
   limit on muscle and x-ray stated; a change through an unscaled muscle
   layer noted.
+- 2026-12-10 — 69-f3: §2.10's placement and fitted scale (`colocacion`),
+  the region to 250–960 px; §2.11a's pill in the app bar (owner,
+  2026-12-10).
+- 2026-12-10 — 69-f3's architect review: the figure's objects move to
+  `montaje` (no `escena` ↔ `colocacion` cycle); the place is computed once
+  per accepted answer into `Lugar::colocada`; the bound measured on the
+  ink hulls, its exactness stated, its premise the squat's; the VS note
+  reworded; the title's 44–96 pt kept.

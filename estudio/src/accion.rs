@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use crate::colocacion::colocacion;
 use crate::estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 use crate::respuesta::Respuesta;
 use crate::{camara, limites, tempo};
@@ -163,6 +164,7 @@ pub fn aplicar(
         }
         Accion::Datos { ficha, respuesta } => {
             if nuevo.lugar.pedido == Some(ficha) {
+                nuevo.lugar.colocada = Some(colocacion(&respuesta.rango));
                 nuevo.lugar.vigente = Some(respuesta);
                 nuevo.lugar.pedido = None;
                 nuevo.lugar.fallo = None;
@@ -234,6 +236,7 @@ impl Estado {
                 ejercicio: ejercicio.to_owned(),
                 carga_kg,
                 vigente: None,
+                colocada: None,
                 pedido: None,
                 fallo: None,
             },

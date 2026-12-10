@@ -22,6 +22,7 @@ use std::sync::OnceLock;
 use std::thread;
 
 use estudio::camara::{self, envolver, pelvis_encima};
+use estudio::colocacion::colocacion;
 use estudio::reparto::{px, FIGURA_X, FIGURA_Y, VISTA};
 use estudio::tempo::{azimut_en, cuadro_en, APERTURA_PIEL_S, RETENCION_S};
 use estudio::transicion::{dibujo, Dibujo, BARRIDO_S};
@@ -828,13 +829,11 @@ fn rasterizar(nombre: &str, raster: (u32, u32), cuadros: &[Vec<Prim2>]) -> Vec<V
 /// is a few px at 270 × 480), and around each hand's grip, projected by
 /// the scene's own camera, no pixel is a shorts tone while some are skin.
 ///
-/// Where the figure lands on the canvas is `escena.rs`'s placement, copied
-/// here because its constants are private: the orbit's centre (the image
-/// origin) at x = 540 px (the figure region's middle) and
-/// y = `PISO_PX` − centre height · `camara::PX_POR_M` = 920 − h · 300 px.
-/// If that placement drifts, the grip lands off the hand and the premise
-/// "skin around the grip" fails loudly instead of passing on empty
-/// background.
+/// Where the figure lands on the canvas is `colocacion`'s placement, public
+/// since 69-f3: the camera at its scale `px_por_m`, and the orbit's centre
+/// (the image origin) at `Colocacion::centro_px`. If the drawing drifts from
+/// that placement, the grip lands off the hand and the premise "skin around
+/// the grip" fails loudly instead of passing on empty background.
 ///
 /// In the squat the hands hold the bar at the shoulders, far from the
 /// shorts: this passes with either pelvis order, so it guards AC9's outcome
@@ -842,8 +841,6 @@ fn rasterizar(nombre: &str, raster: (u32, u32), cuadros: &[Vec<Prim2>]) -> Vec<V
 /// hands near the hip is drawn (SPEC-0069 §2.10).
 #[test]
 fn from_three_quarters_front_the_shorts_do_not_cover_the_hands() {
-    const PISO_PX: f64 = 920.0;
-    const PX_POR_M: f64 = 300.0;
     const RADIO_PX: i32 = 12;
     let corto = ["monito-short-sombra", "monito-short", "monito-short-luz"].map(token);
     let piel = ["monito-azul-sombra", "monito-azul", "monito-azul-luz"].map(token);
@@ -856,6 +853,8 @@ fn from_three_quarters_front_the_shorts_do_not_cover_the_hands() {
         .expect("premise: a served hip");
     let centro = [0.0, cadera.at.y, cadera.at.x];
     let ajuste = ajuste::ajuste(rango).expect("premise: the standard body fits");
+    let col = colocacion(rango).expect("premise: the standard body is placed");
+    let (cx, cy) = col.centro_px(centro);
 
     let mut estados = Vec::new();
     for k in [0.0, 0.5, 1.0] {
@@ -881,7 +880,7 @@ fn from_three_quarters_front_the_shorts_do_not_cover_the_hands() {
     for ((k, estado, az), pix) in estados.iter().zip(&rasters) {
         let i = cuadro_en(estado, EN).expect("premise: a served frame");
         let sagital = pose::posada(rango, &ajuste, i, pelvis_encima(*az)).expect("premise: posed");
-        let cam = camara::camara(centro, *az);
+        let cam = camara::camara(centro, *az, col.px_por_m);
         let vista = cam.pose.inverse();
         for lado in [Lado::Izquierdo, Lado::Derecho] {
             let que = format!("k = {k}, {lado:?} hand");
@@ -890,8 +889,8 @@ fn from_three_quarters_front_the_shorts_do_not_cover_the_hands() {
                 .projection
                 .project(&Point::new(agarre[0], agarre[1], agarre[2]).transform(&vista))
                 .unwrap_or_else(|| panic!("premise, {que}: in front of the camera"));
-            let x = 540.0 + proyectado.x * 600.0;
-            let y = PISO_PX - centro[1] * PX_POR_M - proyectado.y * 600.0;
+            let x = cx + proyectado.x * 600.0;
+            let y = cy - proyectado.y * 600.0;
             assert!(
                 (0.0..1080.0).contains(&x) && (0.0..1920.0).contains(&y),
                 "premise, {que}: the grip at ({x}, {y}) px is on the canvas"

@@ -42,23 +42,7 @@ pub enum ErrorFigura {
 /// hide its sign), or one the figure refuses. A refused `antebrazo` is named
 /// `forearm`, though `wrist_to_grip` is part of it.
 pub fn ajuste(r: &Rango) -> Result<Ajuste, ErrorFigura> {
-    let largo = |clave: &str| {
-        let valor = r
-            .body_lengths
-            .iter()
-            .find(|m| m.key == clave)
-            .map(|m| m.value)
-            .ok_or_else(|| ErrorFigura::Falta {
-                clave: clave.to_owned(),
-            })?;
-        if valor.is_finite() && valor > 0.0 {
-            Ok(valor)
-        } else {
-            Err(ErrorFigura::Medida {
-                campo: clave.to_owned(),
-            })
-        }
-    };
+    let largo = |clave: &str| largo(r, clave);
     let (muslo, espinilla, trunk) = (largo("thigh")?, largo("shank")?, largo("trunk")?);
     let tobillo = largo("ankle_height")?;
     let brazo = largo("upper_arm")?;
@@ -80,6 +64,30 @@ pub fn ajuste(r: &Rango) -> Result<Ajuste, ErrorFigura> {
     let tronco = (trunk * trunk - dz * dz).sqrt();
     let medidas = Medidas::new(muslo, espinilla, tronco, tobillo).map_err(medida)?;
     Ok(Ajuste::new(base, Some(tramos), Some(medidas)))
+}
+
+/// The served body length `clave`, m.
+///
+/// # Errors
+///
+/// [`ErrorFigura::Falta`] when it is not served; [`ErrorFigura::Medida`] when
+/// it is not finite and positive.
+pub(crate) fn largo(r: &Rango, clave: &str) -> Result<f64, ErrorFigura> {
+    let valor = r
+        .body_lengths
+        .iter()
+        .find(|m| m.key == clave)
+        .map(|m| m.value)
+        .ok_or_else(|| ErrorFigura::Falta {
+            clave: clave.to_owned(),
+        })?;
+    if valor.is_finite() && valor > 0.0 {
+        Ok(valor)
+    } else {
+        Err(ErrorFigura::Medida {
+            campo: clave.to_owned(),
+        })
+    }
 }
 
 /// The refused length, by fitAI's key where one maps to it.

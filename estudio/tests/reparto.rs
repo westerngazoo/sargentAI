@@ -50,8 +50,8 @@ const COMPARTIDAS: [(&str, Franja); 7] = [
 ];
 
 /// The bands that stack down the screen without overlapping, in order (the
-/// pill floats inside the scene; the header sits between the layers and
-/// the hip row).
+/// pill sits inside the app bar; the header sits between the layers and the
+/// hip row).
 const APILADAS: [(&str, Franja); 7] = [
     ("barra de la app", BARRA),
     ("escena", ESCENA),
@@ -135,7 +135,7 @@ fn read_text_is_at_least_16_pt_and_labels_at_least_14_5_pt() {
 fn the_bands_are_the_readme_s_table() {
     assert_eq!(BARRA, franja(44.0, 131.0));
     assert_eq!(ESCENA, franja(134.0, 392.0));
-    assert_eq!(PASTILLA, franja(348.0, 378.0));
+    assert_eq!(PASTILLA, franja(96.0, 126.0));
     assert_eq!(CAPAS, franja(392.0, 436.0));
     assert_eq!(ENCABEZADO_PT.to_bits(), 444.0_f64.to_bits());
     assert_eq!(FILA_CADERA, franja(466.0, 504.0));
@@ -179,8 +179,22 @@ fn the_bands_follow_one_another_without_overlap() {
 }
 
 #[test]
-fn the_help_pill_lies_inside_the_scene() {
-    assert!(ESCENA.desde_pt <= PASTILLA.desde_pt && PASTILLA.hasta_pt <= ESCENA.hasta_pt);
+fn the_help_pill_lies_inside_the_app_bar() {
+    assert!(BARRA.desde_pt <= PASTILLA.desde_pt && PASTILLA.hasta_pt <= BARRA.hasta_pt);
+}
+
+#[test]
+fn the_help_pill_lies_outside_the_scene_above_the_figure_s_region() {
+    assert!(
+        PASTILLA.hasta_pt <= ESCENA.desde_pt,
+        "the pill {PASTILLA:?} reaches into the scene {ESCENA:?}"
+    );
+    assert!(
+        y_px(PASTILLA.hasta_pt) <= FIGURA_Y.0,
+        "the pill's foot at {} px is below the figure's top {} px",
+        y_px(PASTILLA.hasta_pt),
+        FIGURA_Y.0
+    );
 }
 
 #[test]
