@@ -816,7 +816,7 @@ Each slice is one PR of 100–400 lines, tests first.
   served assumption, an exhaustive `match`; the reel's caption). *Tests:*
   every assumption has its sentence (AC17); the card's texts (AC14); no
   clinical word (AC20). The sentences need the owner's or `fisico`'s OK.
-- [ ] **69-f3. A bigger figure, the pill off its feet.** `colocacion`,
+- [x] **69-f3. A bigger figure, the pill off its feet.** `colocacion`,
   the region to 960 px, the pill in the app bar (§2.10, §2.11a; owner,
   2026-12-10). *Tests:* every 15°, at three depths, three heights and in
   every layer, the figure stays in its region, fills at least 90 % of the
