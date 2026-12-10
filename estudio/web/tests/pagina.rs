@@ -1,9 +1,9 @@
 //! SPEC-0069 §2.13a, slice 69-p2 — the preview page carries its own fonts.
 //!
-//! The owner, 2026-12-09: «the preview's fonts are bundled, with their
-//! licence, and Google Fonts is not requested». The page dresses its panel
-//! in the brand's roles (rotorf-sico `palette.toml [fonts]`) with the faces
-//! the crate already embeds (owner, 2026-12-10).
+//! SPEC-0069's decision row of 2026-12-09 (owner): «The preview's fonts are
+//! bundled, with their licence, and Google Fonts is not requested». The page
+//! dresses its panel in the brand's roles (rotorf-sico `palette.toml
+//! [fonts]`) with the faces the crate already embeds (owner, 2026-12-10).
 //!
 //! - The page asks nothing of another origin: no absolute or
 //!   protocol-relative URL in the page or its scripts.
@@ -15,6 +15,11 @@
 //! - Each face's SIL OFL 1.1 text lies beside it, identical to the crate's,
 //!   and the page links it.
 //! - The panel keeps its 260 px.
+//!
+//! The checker reads the page's one `<style>`: its rules and `@media`
+//! blocks, no inline style, no `@supports`, and a rule's weight as set on it
+//! (400 when unset), not as inherited. The page uses nothing else; the
+//! browser check of the slice is the final word on what loads.
 
 // Tests fail by panicking.
 #![allow(clippy::expect_used, clippy::panic)]
@@ -24,10 +29,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const PAGINA: &str = include_str!("../vista-previa/index.html");
-const GUIONES: [(&str, &str); 2] = [
-    ("estudio.js", include_str!("../vista-previa/estudio.js")),
-    ("primlist.js", include_str!("../vista-previa/primlist.js")),
-];
 
 /// Families the browser resolves itself; they name no file.
 const GENERICAS: [&str; 6] = [
@@ -175,6 +176,12 @@ fn sin_cara(css: &str) -> Vec<String> {
         .iter()
         .filter(|r| r.selector != "@font-face")
         .filter_map(|r| {
+            if r.valor("font").is_some_and(|v| v != "inherit") {
+                return Some(format!(
+                    "{}: the `font` shorthand hides its family and weight",
+                    r.selector
+                ));
+            }
             let familia = r.valor("font-family").and_then(primera_familia);
             let peso_fijado = r.valor("font-weight").map(peso);
             match (familia, peso_fijado) {
@@ -191,12 +198,14 @@ fn sin_cara(css: &str) -> Vec<String> {
 }
 
 /// Every reference in `texto` to another origin: an absolute URL or a
-/// protocol-relative one (`"//`, `'//`, `(//`).
+/// protocol-relative one (`"//`, `'//`, `` `// ``, `(//`, `=//`).
 fn otros_origenes(texto: &str) -> Vec<String> {
     let mut out = Vec::new();
     for linea in texto.lines() {
         let absoluta = linea.contains("://");
-        let relativa = ["\"//", "'//", "(//"].iter().any(|p| linea.contains(p));
+        let relativa = ["\"//", "'//", "`//", "(//", "=//"]
+            .iter()
+            .any(|p| linea.contains(p));
         if absoluta || relativa {
             out.push(linea.trim().to_owned());
         }
@@ -212,6 +221,27 @@ fn vista_previa() -> PathBuf {
 
 fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/fonts")
+}
+
+/// The page's scripts, `pkg/` aside (built, not committed): each
+/// top-level `.js` file of the page, by name.
+fn guiones() -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = fs::read_dir(vista_previa())
+        .expect("vista-previa/ exists")
+        .map(|e| e.expect("a readable entry").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "js"))
+        .map(|p| {
+            let nombre = p
+                .file_name()
+                .expect("a file")
+                .to_string_lossy()
+                .into_owned();
+            let texto = fs::read_to_string(&p).expect("a UTF-8 script");
+            (nombre, texto)
+        })
+        .collect();
+    out.sort();
+    out
 }
 
 fn leer(ruta: &Path) -> Vec<u8> {
@@ -233,9 +263,11 @@ fn licencia_de(archivo: &str) -> String {
 
 #[test]
 fn the_page_and_its_scripts_ask_nothing_of_another_origin() {
-    let mut todo = vec![("index.html", PAGINA)];
-    todo.extend(GUIONES);
-    for (archivo, texto) in todo {
+    let guiones = guiones();
+    let nombres: Vec<&str> = guiones.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(nombres, ["estudio.js", "primlist.js"]);
+    assert_eq!(otros_origenes(PAGINA), Vec::<String>::new(), "index.html");
+    for (archivo, texto) in &guiones {
         assert_eq!(otros_origenes(texto), Vec::<String>::new(), "{archivo}");
     }
 }
@@ -327,6 +359,9 @@ fn fuentes_holds_the_faces_and_their_licences_only() {
                 .into_string()
                 .expect("a UTF-8 name")
         })
+        // A dotfile (Finder's `.DS_Store`) is git-ignored: never committed,
+        // never published.
+        .filter(|n| !n.starts_with('.'))
         .collect();
     assert_eq!(hay, esperados);
 }
@@ -342,6 +377,8 @@ fn another_origin_is_refused_however_it_is_written() {
         r#"@import url("http://example.com/x.css");"#,
         "import x from 'https://cdn.example.com/x.js';",
         "const f = fetch('//example.com/datos.json');",
+        "const g = fetch(`//example.com/${n}.json`);",
+        "<img src=//example.com/x.png>",
     ];
     for m in malas {
         assert_eq!(otros_origenes(m).len(), 1, "{m}");
@@ -367,6 +404,8 @@ fn a_family_or_weight_without_its_face_is_refused() {
         (r#"h1 { font-family: "Saira"; font-weight: 600; }"#, 1),
         // A weight with no family: whose face is meant cannot be told.
         ("h1 { font-weight: 800; }", 1),
+        // The shorthand names a family and weight the checker cannot see.
+        (r#"h2 { font: 700 20px "Arial"; }"#, 1),
         // Fine: the face, at 400 when no weight is set; a generic family.
         (
             r#"body { font-family: "Saira", system-ui, sans-serif; }"#,
