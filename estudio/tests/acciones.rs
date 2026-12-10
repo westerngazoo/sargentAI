@@ -18,6 +18,7 @@ use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 
 use estudio::camara::{envolver, vista_inicial};
+use estudio::colocacion::colocacion;
 use estudio::limites::carga_maxima;
 use estudio::tempo::{profundidad_en, CUADROS, REPETICION_S};
 use estudio::{
@@ -667,6 +668,8 @@ fn the_answer_to_the_request_in_flight_fills_the_place() {
     .expect("the answer");
     assert!(efectos.is_empty());
     let mut esperado = e.clone();
+    // Its place is computed once, here (SPEC-0069 §2.10, 69-f3).
+    esperado.lugar.colocada = Some(colocacion(&respuesta.rango));
     esperado.lugar.vigente = Some(Arc::new(respuesta));
     esperado.lugar.pedido = None;
     esperado.lugar.fallo = None;

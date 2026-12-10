@@ -7,10 +7,11 @@
 //! 2026-12-05); every height is phone pt through `reparto::y_px`.
 //!
 //! - The header by layer, Mono 15.2 pt in `bone` on the mockup's 442–462 pt
-//!   line box; the pill on its background at 348–378 pt, «arrastra para
-//!   girar» in `Piel` and `RayosX`, «toca un músculo · no es activación» in
-//!   `Musculo`, where it stays (R-0069 AC13: while there is colour the screen
-//!   says it is not activation).
+//!   line box; the pill on its background at 96–126 pt, in the app bar
+//!   under its title (69-f3): «arrastra para girar» in `Piel` and `RayosX`,
+//!   «toca un músculo · no es activación» in `Musculo`, where it stays
+//!   (R-0069 AC13: while there is colour the screen says it is not
+//!   activation).
 //! - The hip and knee rows say both legs and show the served moment at the
 //!   drawn frame (`tempo::cuadro_en`), as served: never doubled, halved or
 //!   signed (AC15); the number Mono 23 pt on the left, the label Mono 14.5 pt
@@ -113,11 +114,11 @@ const VIA_ALTO_PT: f64 = 11.0;
 /// A meter's marker: width, height, and how far above the track's top.
 const MARCA_PT: (f64, f64, f64) = (2.0, 17.0, 3.0);
 /// The pill's top and height.
-const PASTILLA_PT: (f64, f64) = (348.0, 30.0);
+const PASTILLA_PT: (f64, f64) = (96.0, 30.0);
 /// The pill's padding on each side.
 const PASTILLA_RELLENO_PT: f64 = 14.0;
 /// The pill text's baseline, about.
-const PASTILLA_BASE_PT: f64 = 368.5;
+const PASTILLA_BASE_PT: f64 = 116.5;
 /// The legend's baseline.
 const LEYENDA_BASE_PT: f64 = 566.0;
 /// The five-step key: its top, its width, its height.
@@ -953,7 +954,7 @@ fn the_pill_says_it_again_after_a_round_trip_through_skin() {
 }
 
 #[test]
-fn the_pill_s_background_is_a_fully_rounded_marino_rectangle_centred_at_348_to_378_pt() {
+fn the_pill_s_background_is_a_fully_rounded_marino_rectangle_centred_at_96_to_126_pt() {
     for modo in MODOS {
         for capa in CAPAS {
             let ps = piezas(&estado(modo, 100.0, capa, 1.0), T);
@@ -2269,7 +2270,7 @@ fn the_frame_draws_the_board_over_the_figure() {
     assert!(todo.len() > tablero.len(), "the figure is drawn too");
     assert!(
         todo.ends_with(&tablero),
-        "the board's primitives close the frame, over the figure and its pill's scene"
+        "the board's primitives close the frame, over the figure"
     );
 }
 
