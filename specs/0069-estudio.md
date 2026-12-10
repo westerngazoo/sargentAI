@@ -644,6 +644,18 @@ exists, built from 69-j's own pieces so that none of it is thrown away
   - It draws a frame only while playback runs or for one second after an
     accepted action (the layers' animations end within it). Strokes have
     round caps and joins, as motoreel's SVG sink draws them.
+  - **Its fonts (69-p2)** are its own: it asks nothing of another origin
+    (owner, 2026-12-09). The panel wears the brand's roles (rotorf-sico
+    `palette.toml [fonts]`) with the faces the crate already embeds:
+    Saira 400 for its text, Saira Condensed 800 for its title, each at the
+    one weight it is declared at. They are committed copies in
+    `vista-previa/fuentes/`, byte-identical to `estudio/assets/fonts/`
+    (the page's served root cannot reach that folder), unsubset (Saira
+    Condensed's licence reserves «Saira» for a modified font), with their
+    OFL texts beside them and linked from the panel. The panel keeps its
+    260 px; its buttons are 12.5 px, the widest that keeps every label on
+    one line. `tests/pagina.rs` in `estudio-web` holds all of it but the
+    buttons' size, checked in a browser.
   - `pkg/` (wasm-pack's output) and `datos.json` are built, not committed:
     `cargo run --example vista_previa_datos -- web/vista-previa/datos.json`
     and `wasm-pack build web --target web --out-dir vista-previa/pkg`, from
@@ -850,6 +862,14 @@ Each slice is one PR of 100–400 lines, tests first.
   effect's JSON reads and writes, and a malformed one is refused. The page
   is checked in a browser: it loads, draws, turns, changes layer, plays and
   changes the load.
+- [x] **69-p2. The preview's own fonts.** §2.13a «Its fonts». *Tests:* the
+  page and its scripts carry no absolute or protocol-relative URL; every
+  family a rule draws has its face at the weight drawn; the faces are the
+  crate's files byte for byte, with their licences beside them and linked,
+  and `fuentes/` holds nothing else; the panel's roles and 260 px. Each
+  check refuses a sample built to break it (today's Google line among
+  them). In a browser: no request leaves the page's origin, both faces
+  load, no button wraps.
 - [ ] **69-j. Flutter web host.** `estudio-web`, `primlist` (from 69-p), `EstudioCanvas`.
   *Tests:* every `Prim2` kind round-trips through `primlist`; a widget test
   paints a fixture frame, forwards a pointer event unchanged, and runs a
@@ -881,6 +901,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-09 | The MVP is the squat-only Estudio in the Flutter app on the web, the phone's browser included; native after it (ADR 0003). VS (69-i) and R-0067's own body are not in it. The figure may grow and the pill move off its feet (69-f2a's layout changes). The API is redeployed when 69-j needs it. The preview's fonts are bundled, with their licence, and Google Fonts is not requested. | Owner, 2026-12-09: «va con tus recomendaciones». |
 | 2026-12-09 | 69-g1: the reverse changes animate too; a change to or from `RayosX` is the sweep alone; the blink check is on the painted image; the camera holds 0.25 s. | Owner, 2026-12-09, accepting the 69-g1 outline's recommendations. motoreel exposes no part ids in its output; the hold comes from motoreel-humano's own schedule. |
 | 2026-12-10 | 69-f3: the pill moves to the app bar under the title; the figure takes the whole scene band; its scale is fitted to each body, computed once per answer from the body alone, fixed across load, depth and turn. A future VS needs one shared scale for both figures. | Owner, 2026-12-10, accepting the 69-f3 outline's recommendations (a, a). Measured: the bar sets the width, the scene band the height, and the pill sat on the floor line, so any real gain needs the pill out of the scene. |
+| 2026-12-10 | 69-p2: the preview's panel wears the brand's roles with the crate's own faces (Saira 400, Saira Condensed 800), no new font file; the copies are committed in `vista-previa/fuentes/` and tested byte-identical to `assets/fonts/`; the panel keeps 260 px and only its buttons' size changes. | Owner, 2026-12-10, accepting the 69-p2 outline's recommendations (Q1 a, Q2 a). |
 
 ## Changelog
 
@@ -973,3 +994,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   per accepted answer into `Lugar::colocada`; the bound measured on the
   ink hulls, its exactness stated, its premise the squat's; the VS note
   reworded; the title's 44–96 pt kept.
+- 2026-12-10 — §2.13a «Its fonts» and slice 69-p2: the preview bundles its
+  fonts and requests no other origin (owner, 2026-12-10).
