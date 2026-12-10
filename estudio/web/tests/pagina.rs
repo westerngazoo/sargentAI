@@ -222,7 +222,10 @@ fn leer(ruta: &Path) -> Vec<u8> {
 /// named as in `estudio/assets/fonts/`.
 fn licencia_de(archivo: &str) -> String {
     let nombre = archivo.trim_start_matches("fuentes/");
-    let familia = nombre.split('-').next().expect("a face file is Family-weight.ttf");
+    let familia = nombre
+        .split('-')
+        .next()
+        .expect("a face file is Family-weight.ttf");
     format!("{familia}-OFL.txt")
 }
 
@@ -253,7 +256,10 @@ fn the_panel_is_dressed_in_the_brand_s_roles() {
     };
     // palette.toml [fonts]: body = Saira 400, display = Saira Condensed 800.
     let body = regla("body");
-    assert_eq!(body.valor("font-family").and_then(primera_familia), Some("Saira"));
+    assert_eq!(
+        body.valor("font-family").and_then(primera_familia),
+        Some("Saira")
+    );
     let h1 = regla("h1");
     assert_eq!(
         h1.valor("font-family").and_then(primera_familia),
@@ -362,13 +368,24 @@ fn a_family_or_weight_without_its_face_is_refused() {
         // A weight with no family: whose face is meant cannot be told.
         ("h1 { font-weight: 800; }", 1),
         // Fine: the face, at 400 when no weight is set; a generic family.
-        (r#"body { font-family: "Saira", system-ui, sans-serif; }"#, 0),
+        (
+            r#"body { font-family: "Saira", system-ui, sans-serif; }"#,
+            0,
+        ),
         ("button { font: inherit; font-family: inherit; }", 0),
         // Inside @media too.
-        (r#"@media (max-width: 640px) { p { font-family: "Arial"; } }"#, 1),
+        (
+            r#"@media (max-width: 640px) { p { font-family: "Arial"; } }"#,
+            1,
+        ),
     ];
     for (regla, fallas) in casos {
         let css = format!("{cara}\n{regla}");
-        assert_eq!(sin_cara(&css).len(), fallas, "{regla}: {:?}", sin_cara(&css));
+        assert_eq!(
+            sin_cara(&css).len(),
+            fallas,
+            "{regla}: {:?}",
+            sin_cara(&css)
+        );
     }
 }
