@@ -430,6 +430,9 @@ engine answered.
 | 2026-12-02 | OQ-10 narrowed: the curl and the pushdown join the Estudio after a motoreel one-arm sagittal pose (SPEC-0069 S-OQ-2, slices 69-0b and 69-k); the first release draws the squat, then the leg exercises as they enter the library. | Same answer. motoreel's pose applies to both arms and has no working side, and R-0069 §4 keeps rig code in motoreel. |
 | 2026-12-05 | The board's legend says the short «calculado»; the full provenance label heads the «Cómo se calcula» sheet. | Owner, 2026-12-05: under the mockup's mono legend the full label (~1250 px) does not fit the 1080 px canvas (SPEC-0069 §2.11a). |
 | 2026-12-03 | The provenance label is «calculado con un modelo de cuerpos rígidos», not «calculado, no medido»; not «simulación», since the model is quasi-static and simulates no motion. | Owner, 2026-12-03: «calculado no medido» is ambiguous; accepted the proposal («me gusta aceptada tu propuesta»). |
+| 2026-12-10 | Accepted for the MVP, as a follow-up: on the muscle and x-ray layers AC8's blink check catches only a whole-figure blink. A part-level check waits for part ids in motoreel's output. | Owner, 2026-12-10, on PR #218 (69-g1): translucent and glowing paint hides a partial jump under the clean strip's own peaks (SPEC-0069 §2.10). |
+| 2026-12-10 | Accepted for the MVP, as a follow-up: AC9's hands-versus-shorts check passes with either pelvis order in the squat (the hands hold the bar at the shoulders). It binds once an exercise with the hands near the hip is drawn. | Owner, 2026-12-10, on PR #218 (69-g1). |
+| 2026-12-10 | The figure's scale is fitted to each body, once per answer, fixed across load, depth and turn; the help pill moves to the app bar. A future VS (AC24) needs one scale shared by both figures. | Owner, 2026-12-10, accepting the 69-f3 outline (SPEC-0069 §2.10, §2.11a). |
 
 ## Changelog
 
@@ -438,3 +441,5 @@ engine answered.
 - 2026-12-03 — AC17's provenance label reworded (owner).
 - 2026-12-05 — AC17: the board's legend uses the short «calculado»; the full
   label heads the sheet (owner).
+- 2026-12-10 — decision log: 69-g1's two accepted follow-ups (AC8, AC9) and
+  69-f3's fitted scale with its VS note (owner).
