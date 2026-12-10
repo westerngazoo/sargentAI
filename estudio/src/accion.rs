@@ -117,6 +117,9 @@ pub fn aplicar(
                     en: ahora,
                 });
                 nuevo.capa = capa;
+                // A turn held by the change this one replaces shows now
+                // unless the new change holds too.
+                plegar_giro(&mut nuevo, ahora);
             }
         }
         Accion::Reproducir => {

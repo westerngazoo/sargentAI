@@ -1,20 +1,21 @@
 //! SPEC-0069 §2.10 — one figure's motoreel scene for a state and an instant:
-//! fitted, posed, seen by the orbit camera, in the layer's end state (its
-//! animation is 69-g1's), coloured by `grupos` in `Musculo`, placed in the
-//! figure's region.
+//! fitted, posed, seen by the orbit camera, in what `transicion` says it
+//! draws (a layer, the skin opening or closing, or the x-ray sweep),
+//! coloured by `grupos` in `Musculo`, placed in the figure's region.
 //! The composition follows motoreel-humano's contract (its §6): the ink
 //! hulls, one empty edges object, then the figure with the bar.
 
 use motoreel::{
-    Faceted, Glass, Glow, Layer, Light, Look, Material, Mesh, MeshFace, Object, Paint, Prim2, Pt2,
-    Rgb, Scene, XRay,
+    Faceted, Fill, Finish, Glass, Glow, Layer, Light, Look, Material, Mesh, MeshFace, Object,
+    Paint, Prim2, Pt2, Rgb, Scene, Style, Subpath, Sweep, XRay,
 };
 use motoreel_humano::{contornos, figura_en, Capas, Carne, Ropa, Sagital};
 
 use crate::ajuste::{ajuste, ErrorFigura};
 use crate::estado::{Capa, Estado};
 use crate::respuesta::Rango;
-use crate::{camara, grupos, pose, reparto, tempo, tokens};
+use crate::transicion::{self, Dibujo};
+use crate::{camara, pose, reparto, tempo, tokens};
 
 /// The floor's height on the canvas, px: 20 px above the region's bottom
 /// edge, room for the perspective's near sole and its ink hull.
@@ -26,9 +27,9 @@ const LUZ: [f64; 3] = [-0.6, 0.6, 0.52];
 const MEDIA_BARRA_M: f64 = 1.1;
 const RADIO_BARRA_M: f64 = 0.016;
 
-/// The figure for `estado` at `t`, in the layers [`grupos::capas_de`] gives
-/// for its served frame: no answer, a rejected one, a frame not served, or a muscle layer
-/// without a scale draws nothing.
+/// The figure for `estado` at `t`, as [`transicion::dibujo`] says: one look,
+/// or the x-ray sweep with its line. No answer, a rejected one, a frame not
+/// served, or a muscle layer without a scale draws nothing.
 ///
 /// # Errors
 ///
@@ -37,15 +38,8 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
     let Some(respuesta) = estado.lugar.vigente.as_deref() else {
         return Ok(Vec::new());
     };
-    let Some(indice) = tempo::cuadro_en(estado, t) else {
-        return Ok(Vec::new());
-    };
-    let momentos = respuesta
-        .rango
-        .frames
-        .get(indice)
-        .map_or(&[][..], |f| &f.moments);
-    let Some(capas) = grupos::capas_de(estado.capa, &estado.lugar.ejercicio, momentos) else {
+    let (Some(indice), Some(dibujo)) = (tempo::cuadro_en(estado, t), transicion::dibujo(estado, t))
+    else {
         return Ok(Vec::new());
     };
     let rango = &respuesta.rango;
@@ -57,21 +51,109 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
         camara::pelvis_encima(azimut),
     )?;
     let centro = centro(rango)?;
-    let mut scene = Scene::new(1.0);
-    scene.view = reparto::VISTA;
-    scene.camera = camara::camara(centro, azimut);
-    for o in objetos(&figura, estado.capa, capas, barra(rango, indice))? {
-        scene.add(o);
-    }
-    let prims = match estado.capa {
-        Capa::RayosX => scene.eval_with(0.0, &mirar(&rayos())),
-        Capa::Piel | Capa::Musculo => scene.eval_with(0.0, &mirar(&facetas())),
+    let escena = |capa: Capa, capas: Capas| -> Result<Scene, ErrorFigura> {
+        let mut scene = Scene::new(1.0);
+        scene.view = reparto::VISTA;
+        scene.camera = camara::camara(centro, azimut);
+        for o in objetos(&figura, capa, capas, barra(rango, indice))? {
+            scene.add(o);
+        }
+        Ok(scene)
+    };
+    let (facetas, rayos) = (facetas(), rayos());
+    let acabado = |capa: Capa| -> &dyn Finish {
+        match capa {
+            Capa::RayosX => &rayos,
+            Capa::Piel | Capa::Musculo => &facetas,
+        }
     };
     // The centre projects to the view's origin; it goes where its height
     // puts it above the floor.
     let y = PISO_PX - centro[1] * camara::PX_POR_M;
     let en = reparto::unidades(f64::midpoint(reparto::FIGURA_X.0, reparto::FIGURA_X.1), y);
-    Ok(mover(prims, en))
+    Ok(match dibujo {
+        Dibujo::Uno { capa, capas } => mover(
+            escena(capa, capas)?.eval_with(0.0, &mirar(acabado(capa))),
+            en,
+        ),
+        Dibujo::Barrido {
+            x_px,
+            izquierda,
+            derecha,
+        } => {
+            // fbf's `barrer_escenas`: each side from its own scene and
+            // finish, the other side painted by `Nada`. motoreel keeps a
+            // subpath with curves whole on its start point's side
+            // (`xray.rs`), so the halves can overlap at the line: the x-ray
+            // side goes first and the opaque side paints over it.
+            let linea = Pt2 {
+                x: reparto::unidades(x_px, 0.0).x - en.x,
+                y: 0.0,
+            };
+            let mut lados = [
+                (izquierda, barrido(acabado(izquierda.0), &Nada, linea)),
+                (derecha, barrido(&Nada, acabado(derecha.0), linea)),
+            ];
+            if derecha.0 == Capa::RayosX {
+                lados.swap(0, 1);
+            }
+            let mut prims = Vec::new();
+            for ((capa, capas), sweep) in &lados {
+                prims.extend(escena(*capa, *capas)?.eval_with(0.0, &mirar(sweep)));
+            }
+            let mut prims = mover(prims, en);
+            prims.extend(linea_barrido(x_px));
+            prims
+        }
+    })
+}
+
+/// `izq` left of the vertical line through `linea` (image units), `der`
+/// right of it.
+fn barrido<'a>(izq: &'a dyn Finish, der: &'a dyn Finish, linea: Pt2) -> Sweep<'a> {
+    Sweep::new(izq, der, linea, Pt2 { x: 1.0, y: 0.0 })
+        .unwrap_or_else(|_| unreachable!("a finite line and a unit direction"))
+}
+
+/// The sweep's line at `x_px` across the figure's region, fbf's
+/// `linea_barrido` (`vs_dibujo.rs`): three cyan veils and a white core.
+fn linea_barrido(x_px: f64) -> Vec<Prim2> {
+    let (y0, y1) = reparto::FIGURA_Y;
+    [
+        (90.0, 0.06, tokens::CIAN),
+        (40.0, 0.12, tokens::CIAN),
+        (16.0, 0.35, tokens::CIAN),
+        (5.0, 1.0, tokens::BLANCO),
+    ]
+    .into_iter()
+    .map(|(ancho, alfa, color)| {
+        let p = |x: f64, y: f64| reparto::unidades(x, y);
+        let (x0, x1) = (x_px - ancho / 2.0, x_px + ancho / 2.0);
+        Prim2::Path {
+            subpaths: vec![Subpath::new(p(x0, y0))
+                .line_to(p(x1, y0))
+                .line_to(p(x1, y1))
+                .line_to(p(x0, y1))
+                .close()],
+            style: Style {
+                stroke: color,
+                width: 0.0,
+                alpha: 0.0,
+                fill: Some(Fill::solid(color, alfa)),
+            },
+        }
+    })
+    .collect()
+}
+
+/// A finish that paints nothing: one side of a [`Sweep`] painted from
+/// another scene (fbf's `Nada`, `tres_d/camara.rs`).
+struct Nada;
+
+impl Finish for Nada {
+    fn paint(&self, _: &[motoreel::Surface], _: &Light, _: &motoreel::FrameCtx) -> Vec<Prim2> {
+        Vec::new()
+    }
 }
 
 /// The orbit's centre: the hip of the first served frame (standing), world.
@@ -145,7 +227,7 @@ fn prisma(z: f64, y: f64) -> Mesh {
         .unwrap_or_else(|_| unreachable!("a finite hexagonal prism is a valid convex mesh"))
 }
 
-fn mirar(finish: &dyn motoreel::Finish) -> Look<'_> {
+fn mirar(finish: &dyn Finish) -> Look<'_> {
     Look {
         finish,
         light: luz(),

@@ -50,6 +50,10 @@ pub(crate) const AVISO: Rgb = rgb(255, 138, 31);
 pub(crate) const DIAL: Rgb = rgb(37, 44, 79);
 /// The pill's background (`monito-marino`).
 pub(crate) const MARINO: Rgb = rgb(16, 22, 51);
+/// The x-ray sweep's line (`monito-cian`).
+pub(crate) const CIAN: Rgb = rgb(34, 211, 238);
+/// The sweep line's core (`monito-blanco`).
+pub(crate) const BLANCO: Rgb = rgb(246, 248, 255);
 /// A meter's track (`ash-dim`).
 pub(crate) const VIA: Rgb = rgb(74, 75, 81);
 

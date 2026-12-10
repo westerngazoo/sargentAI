@@ -309,16 +309,74 @@ So the squat's scale cannot stay at the reels' 500 N·m if the screen offers
 - `pelvis_encima` is true when the camera is behind the figure's frontal
   plane (azimuth in (90°, 270°), 0° the front), false otherwise. Tested at
   35° (three-quarter front: the shorts must not cover the hands), 55° and
-  125°, and by the blink strip.
+  125°, and by the blink strip. In the squat the hands hold the bar at the
+  shoulders, far from the shorts, so the hands check cannot tell the two
+  orders apart there; it binds once an exercise with the hands near the
+  hip is drawn (a deadlift, a curl).
 - Layers: `Piel` (skin whole), `Musculo` (skin peeled by `Peel` over 0.5 s,
   muscles lit by moment), `RayosX` (motoreel's `Sweep` in `monito-cian` over
-  0.6 s, `Huesos::Rayos`). The touch ring lasts 0.15 s.
+  0.6 s, `Huesos::Rayos`). The touch ring lasts 0.15 s (69-g2).
+- **Layer changes (69-g1, `transicion.rs`).** `transicion::dibujo(&Estado, t)
+  -> Option<Dibujo>` says what the figure draws at `t`; `None` where
+  `grupos::capas_de` draws nothing. A `Dibujo` is either `Uno { capa, capas }`
+  (one look: `capa` picks the finish and whether the ink hulls are drawn) or
+  `Barrido { x_px, izquierda: (Capa, Capas), derecha: (Capa, Capas) }`.
+  From the last `Cambio { desde, en }`, with `s` the window's progress:
+  - `Piel → Musculo`: the skin opens over `APERTURA_PIEL_S` = 0.5 s,
+    `Uno { Musculo, capas with piel = Some(s) }`.
+  - `Musculo → Piel`: the skin closes over the same 0.5 s,
+    `Uno { Piel, Musculo's capas with piel = Some(1 − s) }`.
+  - To or from `RayosX`: the sweep over `BARRIDO_S` = 0.6 s, a vertical
+    line from the figure region's left edge to its right (`FIGURA_X`),
+    eased in and out, the new layer on its left and the old one on its
+    right; the skin is never peeled first. Each side is evaluated with its
+    own finish and its own objects (the x-ray side without ink hulls), the
+    x-ray side first, as fbf's `barrer_escenas` (rotorf-sico
+    `fbf/motor/src/tres_d/camara.rs`). The line is drawn over the figure as
+    fbf's `linea_barrido`: three `monito-cian` veils (90, 40, 16 px at 0.06,
+    0.12, 0.35) and a 5 px `monito-blanco` core, the figure region's height.
+  - At and past the window's end, or with no change, the layer's end
+    state, byte for byte as before 69-g1. Window bounds compare `t` with
+    `en + window`, the instant a caller names (`t − en` can round below
+    the window there). A change while another's window runs starts from
+    the layer it left, drawn whole (only the last change is kept); a turn
+    the replaced change was holding shows at once unless the new change
+    holds too, so the camera never turns back.
+  - A muscle layer without a scale draws nothing, so a change through it
+    leaves the figure blank for its window. No exercise served today lacks
+    a scale; the first that does needs this revisited.
+- **The held camera.** The camera holds only while a part's paint order can
+  change: until every part's facets are lifting (motoreel-humano §7). The
+  skin's facets start over the first 0.4 of their opening (its `pelado()`
+  stagger, private there and copied here with that citation), after the
+  ink's first 0.14, so all have started at `u = 0.14 + 0.4 · 0.86 = 0.484`;
+  the hold is `tempo::RETENCION_S` = 0.25 s (`u = 0.5`), checked against
+  that schedule when the crate builds. The hold lives in `tempo`, beside
+  `azimut_en`; `transicion` depends on `tempo`, never back. Opening, it is the
+  window's first 0.25 s; closing, its last 0.25 s, where the facets land. A
+  sweep does not hold the camera.
 - **Blink strip:** for each exercise, each layer, and the top, middle and
   deepest served frames, frames every 5° over a full turn. Between
-  neighbours no part may jump in paint order without a camera reason
-  (motoreel's order fingerprints), and the touched group's outline centroid
-  and label anchor move continuously (AC6). A failing sector is reported to
-  the owner (R-0069 AC8).
+  neighbours no part may jump in paint order without a camera reason. Prim2
+  carries no part ids, so the check is on the painted image (owner,
+  2026-12-09): each frame rasterized at 270 × 480, each pixel classed as
+  background, grey or one of twelve 30° hue sectors. A frame blinks when
+  the share of the figure's pixels whose class differs from the same class
+  in both neighbours (a change that changes back) is over four times the
+  strip's median. A continuous 5° turn changes back only at edges; a part
+  that jumps for one frame does over its area. (A raw colour diff changes
+  80–98 % of the pixels every 5° and can never fail; a class diff between
+  neighbours misses a jump under ~60 % of the figure.) Measured on the
+  squat's nine clean strips the median is 0.007–0.009 (skin) and
+  0.022–0.026 (muscle, x-ray), the largest frame 2.6–3.4 times it.
+  Self-tests show the check fails on a frame painted in another layer's
+  materials and, on the skin, on a tenth of the primitives painted last.
+  **Limit:** on the muscle and x-ray layers that partial jump stays under
+  the clean strip's own peaks (translucent and glowing paint), so there
+  the check catches only a whole-figure blink; a part-level check needs
+  part ids in motoreel's output. The touched group's outline
+  centroid and label anchor move continuously (AC6, 69-g2). A failing
+  sector is reported to the owner (R-0069 AC8).
 - **Letters (no kerning):** the three faces keep their kerning in GPOS,
   which `ab_glyph` does not read (it reads `kern` only), so text is set
   without kerning and its widths depart slightly from the HTML mock-up; a
@@ -701,9 +759,10 @@ Each slice is one PR of 100–400 lines, tests first.
   served assumption, an exhaustive `match`; the reel's caption). *Tests:*
   every assumption has its sentence (AC17); the card's texts (AC14); no
   clinical word (AC20). The sentences need the owner's or `fisico`'s OK.
-- [ ] **69-g1. Camera and layers.** *Tests:* the blink strip (AC6, AC8);
-  the pelvis order at 35°, 55°, 125° (AC9); the animation instants and the
-  held camera (AC7).
+- [x] **69-g1. Camera and layers.** `transicion.rs`, the sweep in
+  `escena`, the held camera of §2.10. *Tests:* the blink strip (AC8); the
+  pelvis order at 35°, 55°, 125° (AC9); the animation instants and the
+  held camera (AC7). AC6 (the touched outline) joins 69-g2.
 - [ ] **69-g2. Touch.** *Tests:* hit-tests inside and outside each group,
   on rows and controls; the label at the centroid with its 2 px guide,
   ≥ 34 pt from the edge (AC4, AC5).
@@ -756,6 +815,8 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-02 | The crate asks for data through effects returned by `aplicar`. | Architect review: changing body, load or exercise needs a new range, and Dart may hold no Estudio logic (AC27). |
 | 2026-12-02 | Accepted, with every proposal of §5: AC26's wording, `estudio/` as its own workspace at the root, the arm exercises after a motoreel one-arm pose, colour on glúteo and cuádriceps only until `fisico` reviews the rest, the squat's 200 kg screen limit with the scale the test fixes, `wasm-bindgen` for the web. | Owner, 2026-12-02: «si, acepto las propuestas». |
 | 2026-12-09 | `estudio-web` exports `new(ejercicio, carga_kg, modo)` with `efectos()`, `reproduciendo()` and `profundidad(t)` beside `accion` and `cuadro`, in place of §2.13's `nuevo(json)`; the JSON carries every `Accion` and `Motivo`. | Built in 69-p and accepted by the architect's review: the opening's effects need a read after construction, the page needs to know when playback runs and where the slider stands, and three typed arguments say more than a JSON object. 69-j inherits this surface. |
+| 2026-12-09 | The MVP is the squat-only Estudio in the Flutter app on the web, the phone's browser included; native after it (ADR 0003). VS (69-i) and R-0067's own body are not in it. The figure may grow and the pill move off its feet (69-f2a's layout changes). The API is redeployed when 69-j needs it. The preview's fonts are bundled, with their licence, and Google Fonts is not requested. | Owner, 2026-12-09: «va con tus recomendaciones». |
+| 2026-12-09 | 69-g1: the reverse changes animate too; a change to or from `RayosX` is the sweep alone; the blink check is on the painted image; the camera holds 0.25 s. | Owner, 2026-12-09, accepting the 69-g1 outline's recommendations. motoreel exposes no part ids in its output; the hold comes from motoreel-humano's own schedule. |
 
 ## Changelog
 
@@ -832,3 +893,11 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 - 2026-12-09 — 69-p's architect review: §2.13 and §2.13a name the wasm
   surface as built (`new`, `efectos`, `accion`, `cuadro`, `reproduciendo`,
   `profundidad`) and every action and motive the JSON carries; 69-p done.
+- 2026-12-09 — §2.10 for 69-g1: the layer changes (`transicion.rs`), the
+  sweep, the held camera of 0.25 s and the blink check on the image; the
+  MVP's scope in the decision log (owner, 2026-12-09).
+- 2026-12-09 — 69-g1's architect review: the hold moves to `tempo` (no
+  cycle); window bounds on `en + window`; a held turn survives a reversal;
+  the blink check counts transients at four times the median, with its
+  limit on muscle and x-ray stated; a change through an unscaled muscle
+  layer noted.
