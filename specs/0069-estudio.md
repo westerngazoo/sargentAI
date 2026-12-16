@@ -606,25 +606,27 @@ the close button's cross.
 `hoja.rs` assembles the sheet's text from the drawn `Respuesta` (§2.9,
 AC17) and draws it in the card's style, taller: from under the app bar
 (134 pt) to the canvas's foot, covering the scene, with the card's handle,
-close button and 34 pt margins. No scrolling (that needs touch): the
-squat's text fits, tested at every load and AC11 body.
+close button and 34 pt margins (`tarjeta::lamina`). No scrolling (that
+needs touch): the squat's text fits above 810 pt, tested at every load and
+AC11 body. The preview opens it with a «CÓMO SE CALCULA» button.
 
 - **Title** «CÓMO SE CALCULA», Saira Condensed 800, 32 pt, `bone`.
-- **Then, read text** (Saira 16 pt, 20.8 pt lines, wrapped as the card's,
-  `monito-gris`), one paragraph each, 8 pt apart:
+- **Then, read text** (Saira 16 pt wrapped as the card's, `monito-gris`,
+  in 19.2 pt lines, 16 pt at 1.2, tighter than the card's 1.3 so the squat
+  fits without scrolling), one paragraph each, 4 pt apart:
   1. the full label, «Calculado con un modelo de cuerpos rígidos, no
-     medido.», in `bone`;
-  2. one sentence per served assumption, the range's and every frame's,
-     once each in order of first appearance (frames first), flowing as one
-     paragraph; `SinglePosture` is one sentence whatever its posture;
-  3. the measures the range ran on (`rango.body`), each with its source:
+     medido.», in `bone`, then, flowing on, one sentence per served
+     assumption, the range's and every frame's, once each in order of
+     first appearance (frames first); `SinglePosture` is one sentence
+     whatever its posture;
+  2. the measures the range ran on (`rango.body`), each with its source:
      «Medidas: muslo 43 cm (tabla) · pierna 43 cm (tabla) · tronco 50 cm
      (tabla) · tobillo 38.8° (estándar)» (metres in whole centimetres,
      degrees to a tenth; `medido`, `tabla`, `estándar`); a key the crate
      does not name shows as served;
-  4. the load, «Carga: 100 kg en la barra» (`settings.bar_kg`), and, when
+  3. the load, «Carga: 100 kg en la barra.» (`settings.bar_kg`), and, when
      the hip or knee is served, «Cadera y rodilla: las dos piernas juntas.»;
-  5. the drawing's caveats: «Dibujo: el modelo es 2D y se viste en 3D; los
+  4. the drawing's caveats: «Dibujo: el modelo es 2D y se viste en 3D; los
      dos lados se dibujan iguales; los anchos no se ajustan al cuerpo.»
 - **The sentences** live in `textos::supuesto`, an exhaustive `match`; the
   squat's twelve are the ones the owner approved (2026-12-16), the
