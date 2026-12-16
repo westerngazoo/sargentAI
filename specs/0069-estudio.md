@@ -943,7 +943,7 @@ Each slice is one PR of 100–400 lines, tests first.
   no clinical word (AC20); every piece within the sheet and its margins at
   every load; the card only in `Musculo`, never in a reel; a layer change
   closes it.
-- [ ] **69-f2b2. The «Cómo se calcula» sheet.** `hoja` (one sentence per
+- [x] **69-f2b2. The «Cómo se calcula» sheet.** `hoja` (one sentence per
   served assumption, an exhaustive `match`; the reel's caption) and
   `Accion::Hoja(bool)`; opening one sheet closes the other (§2.4, §2.11c);
   a «CÓMO SE CALCULA» button in the web preview. *Tests:* every assumption
@@ -1132,3 +1132,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   (owner).
 - 2026-12-16 — §2.4's sheet state and action, §2.11c the «Cómo se calcula»
   sheet; its squat sentences approved (owner, 2026-12-16).
+- 2026-12-16 — 69-f2b2's architect review: measures in the description's
+  unit, an empty measures paragraph dropped, the load's sentence in `textos`,
+  the assembled text scanned for clinical words, `SUPUESTOS` kept whole by a
+  compile-time witness; 69-f2b2 done.
