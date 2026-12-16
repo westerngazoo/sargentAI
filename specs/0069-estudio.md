@@ -556,7 +556,11 @@ the close button's cross.
   800, 32 pt, `bone`; «dónde», Saira 16 pt, `monito-gris`; the joint,
   «MOMENTO EN LAS DOS RODILLAS», Mono 16 pt, `bone`; the number, Mono 40 pt,
   its unit Mono 22 pt, then the qualifier, Saira 16 pt, `monito-gris`; the
-  note, Saira 16 pt in `monito-gris` with its key phrase in `bone`. Read
+  note, Saira 16 pt in `monito-gris` with its key phrase in `bone`. The
+  number's line keeps the mockup's 8 pt gaps, but 4 pt after the unit: the
+  mockup sets the unit at −0.06 em, which `letras` does not, so the
+  qualifier starts where the mockup's does and fits after the unit at every
+  load up to the screen's 200 kg. Read
   text is 16 pt with 20.8 pt lines, wrapped greedily at the margins on
   spaces only, so a number never leaves its unit (U+202F). The mockup's
   700 and 500 weights are drawn in Mono 500 and Saira 400, as on the board.

@@ -5,6 +5,8 @@
 
 use std::sync::Arc;
 
+use motoreel_humano::Grupo;
+
 use crate::colocacion::colocacion;
 use crate::estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 use crate::respuesta::Respuesta;
@@ -17,8 +19,12 @@ pub enum Accion {
     Girar(f64),
     /// Returns to the exercise's initial view.
     VistaInicial,
-    /// Changes the layer.
+    /// Changes the layer; a change closes the card.
     Capa(Capa),
+    /// Opens a group's card, or closes it with `None` (SPEC-0069 §2.4). A
+    /// card opens only in the app's `Musculo`; elsewhere this changes
+    /// nothing.
+    Elegir(Option<Grupo>),
     /// Plays the repetition from the current depth.
     Reproducir,
     /// Stops at the depth reached.
@@ -118,9 +124,16 @@ pub fn aplicar(
                     en: ahora,
                 });
                 nuevo.capa = capa;
+                nuevo.tarjeta = None;
                 // A turn held by the change this one replaces shows now
                 // unless the new change holds too.
                 plegar_giro(&mut nuevo, ahora);
+            }
+        }
+        Accion::Elegir(None) => nuevo.tarjeta = None,
+        Accion::Elegir(Some(grupo)) => {
+            if nuevo.capa == Capa::Musculo && nuevo.modo == Modo::App {
+                nuevo.tarjeta = Some(grupo);
             }
         }
         Accion::Reproducir => {
@@ -249,6 +262,7 @@ impl Estado {
             giro_pendiente: 0.0,
             modo,
             tiempo_subida: None,
+            tarjeta: None,
             ultima_ficha: 0,
         };
         let efecto = estado.pedir();

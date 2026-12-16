@@ -17,6 +17,7 @@ const ctx = lienzo.getContext('2d');
 const estado = document.getElementById('estado');
 const deslizador = document.getElementById('profundidad');
 const botonReproducir = document.getElementById('reproducir');
+const tarjeta = document.getElementById('tarjeta');
 
 const ahora = () => performance.now() / 1000;
 
@@ -102,11 +103,18 @@ function marcar(boton) {
   }
 }
 
+// The muscle card (69-f2b1) opens only in the muscle layer, and a layer
+// change closes it: the picker follows, until touch picks a muscle (69-g2).
 for (const boton of document.querySelectorAll('[data-capa]')) {
   boton.addEventListener('click', () => {
-    if (enviar({ Capa: boton.dataset.capa })) marcar(boton);
+    if (enviar({ Capa: boton.dataset.capa })) {
+      marcar(boton);
+      tarjeta.disabled = boton.dataset.capa !== 'Musculo';
+      tarjeta.value = '';
+    }
   });
 }
+tarjeta.addEventListener('change', () => enviar({ Elegir: tarjeta.value || null }));
 for (const boton of document.querySelectorAll('[data-carga]')) {
   boton.addEventListener('click', () => {
     if (enviar({ Carga: Number(boton.dataset.carga) })) marcar(boton);

@@ -29,7 +29,7 @@ mod servido;
 
 use std::sync::OnceLock;
 
-use estudio::letras::{ancho, miles, Cara};
+use estudio::letras::{ancho, Cara};
 use estudio::reparto::{tam_px, y_px, ESCALA, LIENZO_APP};
 use estudio::tablero::{self, dibujar, Pieza};
 use estudio::textos::{self, Tarjeta};
@@ -43,8 +43,8 @@ use servido::{hacer, servir};
 
 /// The instant every card is drawn at: past every layer's animation.
 const T: f64 = 10.0;
-/// The loads the sweeps serve, kg.
-const CARGAS: [f64; 3] = [60.0, 100.0, 140.0];
+/// The loads the sweeps serve, kg: 200 is the screen's limit.
+const CARGAS: [f64; 4] = [60.0, 100.0, 140.0, 200.0];
 /// The depths the sweeps draw.
 const PROFUNDIDADES: [f64; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
 
@@ -85,6 +85,30 @@ const RESISTENTES: [GrupoResistente; 12] = [
     GrupoResistente::ShoulderFlexors,
     GrupoResistente::ShoulderExtensors,
 ];
+
+/// A palette token by name (the crate's own constants are private).
+fn token(nombre: &str) -> Rgb {
+    tokens::TODOS
+        .iter()
+        .find(|(n, _)| *n == nombre)
+        .map_or_else(|| panic!("«{nombre}» is a palette token"), |&(_, c)| c)
+}
+
+fn hueso() -> Rgb {
+    token("bone")
+}
+
+fn gris() -> Rgb {
+    token("monito-gris")
+}
+
+fn dial() -> Rgb {
+    token("monito-dial-apagado")
+}
+
+fn marino() -> Rgb {
+    token("monito-marino")
+}
 
 // --------------------------------------------------------------- states --
 
@@ -165,7 +189,7 @@ fn textos_de(ps: &[Pieza]) -> Vec<Txt<'_>> {
 }
 
 /// The texts in `cara` at `pt`.
-fn en<'a>(ps: &'a [Pieza], cara: Cara, pt: f64) -> Vec<Txt<'a>> {
+fn en(ps: &[Pieza], cara: Cara, pt: f64) -> Vec<Txt<'_>> {
     textos_de(ps)
         .into_iter()
         .filter(|t| t.cara == cara && casi(t.pt, pt))
@@ -173,7 +197,7 @@ fn en<'a>(ps: &'a [Pieza], cara: Cara, pt: f64) -> Vec<Txt<'a>> {
 }
 
 /// The one text in `cara` at `pt`.
-fn el<'a>(ps: &'a [Pieza], cara: Cara, pt: f64) -> Txt<'a> {
+fn el(ps: &[Pieza], cara: Cara, pt: f64) -> Txt<'_> {
     let mut v = en(ps, cara, pt);
     assert_eq!(v.len(), 1, "one text in {cara:?} {pt} pt: {v:?}");
     v.remove(0)
@@ -193,7 +217,7 @@ fn lineas(ps: &[Pieza]) -> (Vec<String>, Vec<String>) {
     }
     let resaltadas = ts
         .iter()
-        .filter(|t| t.color == tokens::HUESO_TEXTO)
+        .filter(|t| t.color == hueso())
         .map(|t| t.texto.to_owned())
         .collect();
     (lineas.into_iter().map(|(_, s)| s).collect(), resaltadas)
@@ -525,7 +549,7 @@ fn a_coloured_card_s_number_is_its_board_row_at_every_depth_and_load() {
                     .chars()
                     .next()
                     .is_some_and(|c| c.is_ascii_digit()));
-                assert_eq!(numero.color, tokens::HUESO_TEXTO);
+                assert_eq!(numero.color, hueso());
             }
         }
     }
@@ -580,7 +604,7 @@ fn the_sheet_spans_the_width_from_578_pt_past_the_canvas_foot() {
         y + alto_px >= LIENZO_APP.1 + radio_px - 1e-6,
         "its bottom corners fall below the canvas"
     );
-    assert_eq!(*relleno, Some(tokens::DIAL));
+    assert_eq!(*relleno, Some(dial()));
     assert_eq!(*borde, None);
 }
 
@@ -588,7 +612,7 @@ fn the_sheet_spans_the_width_from_578_pt_past_the_canvas_foot() {
 fn the_handle_is_centred_half_grey_over_the_sheet() {
     let ps = tarjeta::piezas(&abierta(Grupo::Gluteo, 100.0, 1.0), T);
     let (arriba, w, h) = ASA_PT;
-    let mezcla = |a: u8, b: u8| ((f64::from(a) + f64::from(b)) / 2.0).round();
+    let mezcla = |a: u8, b: u8| f64::midpoint(f64::from(a), f64::from(b)).round();
     let asa = ps
         .iter()
         .find_map(|p| match p {
@@ -606,7 +630,7 @@ fn the_handle_is_centred_half_grey_over_the_sheet() {
     assert!(casi(asa.0, (LIENZO_APP.0 - tam_px(w)) / 2.0));
     assert!(casi(asa.1, y_px(arriba)));
     assert!(casi(asa.2, tam_px(w)));
-    let (d, g) = (tokens::DIAL, tokens::GRIS);
+    let (d, g) = (dial(), gris());
     assert_eq!(
         (f64::from(asa.3.r), f64::from(asa.3.g), f64::from(asa.3.b)),
         (mezcla(d.r, g.r), mezcla(d.g, g.g), mezcla(d.b, g.b))
@@ -628,7 +652,7 @@ fn the_close_button_is_a_navy_circle_at_the_right_margin_with_a_bone_cross() {
                 radio_px,
                 relleno: Some(c),
                 ..
-            } if casi(*ancho_px, lado) && casi(*alto_px, lado) && *c == tokens::MARINO => {
+            } if casi(*ancho_px, lado) && casi(*alto_px, lado) && *c == marino() => {
                 assert!(casi(*radio_px, lado / 2.0), "round");
                 Some((*x_px, *y_px))
             }
@@ -652,9 +676,9 @@ fn the_close_button_is_a_navy_circle_at_the_right_margin_with_a_bone_cross() {
         .collect();
     assert_eq!(trazos.len(), 2, "a cross is two strokes");
     for (a, b, w, c) in trazos {
-        assert_eq!(c, tokens::HUESO_TEXTO);
+        assert_eq!(c, hueso());
         assert!(casi(w, tam_px(CRUZ_PT)));
-        assert!(casi((a.0 + b.0) / 2.0, centro.0) && casi((a.1 + b.1) / 2.0, centro.1));
+        assert!(casi(f64::midpoint(a.0, b.0), centro.0) && casi(f64::midpoint(a.1, b.1), centro.1));
         for p in [a, b] {
             assert!(
                 (p.0 - centro.0).hypot(p.1 - centro.1) < lado / 2.0,
@@ -671,7 +695,7 @@ fn the_title_is_the_group_s_name_in_the_header_clear_of_the_button() {
         let ps = tarjeta::piezas(&abierta(g, 100.0, 1.0), T);
         let t = el(&ps, Cara::SairaCondensada, 32.0);
         assert_eq!(t.texto, textos::nombre(g));
-        assert_eq!(t.color, tokens::HUESO_TEXTO);
+        assert_eq!(t.color, hueso());
         assert!(casi(t.x, tam_px(MARGEN_PT)));
         assert!(t.y > y_px(CABECERA_PT.0) && t.y < y_px(CABECERA_PT.1));
         assert!(
@@ -697,7 +721,7 @@ fn a_coloured_card_reads_where_the_joint_the_number_and_the_note_in_order() {
     assert_eq!(resaltadas.join(" "), "piden las caderas");
     let art = el(&ps, Cara::Mono, 16.0);
     assert_eq!(art.texto, "MOMENTO EN LAS DOS CADERAS");
-    assert_eq!(art.color, tokens::HUESO_TEXTO);
+    assert_eq!(art.color, hueso());
     let numero = el(&ps, Cara::Mono, 40.0);
     let unidad = el(&ps, Cara::Mono, 22.0);
     let q = textos_de(&ps)
@@ -724,8 +748,8 @@ fn a_coloured_card_reads_where_the_joint_the_number_and_the_note_in_order() {
         derecha_de(&numero) < unidad.x && derecha_de(&unidad) < q.x,
         "left to right"
     );
-    assert_eq!(q.color, tokens::GRIS);
-    assert_eq!(donde.color, tokens::GRIS);
+    assert_eq!(q.color, gris());
+    assert_eq!(donde.color, gris());
 }
 
 #[test]
@@ -839,7 +863,7 @@ fn a_stroke_is_drawn_as_one_open_path_of_its_width_and_colour() {
         desde_px: (100.0, 200.0),
         hasta_px: (130.0, 230.0),
         ancho_px: 6.0,
-        color: tokens::HUESO_TEXTO,
+        color: hueso(),
     }]);
     let [motoreel::Prim2::Path { subpaths, style }] = prims.as_slice() else {
         panic!("one path: {prims:?}")
@@ -847,7 +871,7 @@ fn a_stroke_is_drawn_as_one_open_path_of_its_width_and_colour() {
     assert_eq!(subpaths.len(), 1);
     assert!(!subpaths[0].closed);
     assert_eq!(subpaths[0].segs.len(), 1);
-    assert_eq!(style.stroke, tokens::HUESO_TEXTO);
+    assert_eq!(style.stroke, hueso());
     assert!(casi(style.width * ESCALA, 6.0));
     assert!(style.fill.is_none());
 }
@@ -859,13 +883,13 @@ fn a_degenerate_stroke_draws_without_panicking() {
             desde_px: (10.0, 10.0),
             hasta_px: (10.0, 10.0),
             ancho_px: 0.0,
-            color: tokens::GRIS,
+            color: gris(),
         },
         Pieza::Trazo {
             desde_px: (-1e9, 1e9),
             hasta_px: (1e9, -1e9),
             ancho_px: -3.0,
-            color: tokens::GRIS,
+            color: gris(),
         },
     ] {
         assert_eq!(dibujar(&[p]).len(), 1);

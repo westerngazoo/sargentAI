@@ -62,11 +62,13 @@
       cursor: pointer;
     }
     button:hover { border-color: var(--gris); }
-    button:focus-visible, input:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
     button[aria-pressed="true"] { color: var(--cian); border-color: var(--cian); }
     #reproducir { color: var(--naranja); }
     label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; letter-spacing: 0.06em; }
     input[type="range"] { width: 100%; accent-color: var(--cian); }
+    select { font: inherit; font-size: 13px; color: var(--blanco); background: var(--marino); border: 1px solid var(--dial-apagado); border-radius: 6px; padding: 6px 8px; }
+    select:disabled { color: var(--gris); opacity: 0.6; }
     #estado { min-height: 1.2em; margin: 0; font-size: 13px; color: var(--naranja); overflow-wrap: anywhere; }
     #fuentes { margin: 0; font-size: 12px; }
     #fuentes a { color: var(--gris); }
@@ -86,6 +88,23 @@
       <button data-grupo="capa" data-capa="Musculo" aria-pressed="false">MÚSCULO</button>
       <button data-grupo="capa" data-capa="RayosX" aria-pressed="false">RAYOS X</button>
     </div>
+    <label>TARJETA DEL MÚSCULO
+      <select id="tarjeta" disabled>
+        <option value="">cerrada</option>
+        <option value="Gluteo">Glúteo</option>
+        <option value="Cuadriceps">Cuádriceps</option>
+        <option value="Isquiotibiales">Isquiotibiales</option>
+        <option value="Pantorrilla">Pantorrilla</option>
+        <option value="Abdomen">Abdomen</option>
+        <option value="Pectoral">Pectoral</option>
+        <option value="Deltoides">Deltoides</option>
+        <option value="Dorsal">Dorsal</option>
+        <option value="Trapecio">Trapecio</option>
+        <option value="Biceps">Bíceps</option>
+        <option value="Triceps">Tríceps</option>
+        <option value="Antebrazo">Antebrazo</option>
+      </select>
+    </label>
     <label>PROFUNDIDAD
       <input id="profundidad" type="range" min="0" max="1" step="0.01" value="0">
     </label>
