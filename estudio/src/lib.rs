@@ -10,6 +10,7 @@ pub mod escala;
 mod escena;
 mod estado;
 pub mod grupos;
+pub mod hoja;
 pub mod letras;
 pub mod limites;
 mod montaje;

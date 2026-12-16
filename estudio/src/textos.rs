@@ -8,7 +8,7 @@ use motoreel_humano::Grupo;
 
 use crate::estado::Capa;
 use crate::letras::{con_unidad, miles};
-use crate::respuesta::{Articulacion, Posicion};
+use crate::respuesta::{Articulacion, Fuente, Posicion, Raiz, Supuesto};
 
 /// The board's header while the figure carries colour (R-0069 AC13): the
 /// colour is a joint's magnitude, not a muscle's.
@@ -36,6 +36,106 @@ pub const PROCEDENCIA: &str = "calculado con un modelo de cuerpos rígidos";
 pub const CALCULADO: &str = "calculado";
 /// What the compact line of the uncoloured moments opens with (§2.7).
 pub const SIN_COLOR: &str = "sin color";
+
+/// The «Cómo se calcula» sheet's title (SPEC-0069 §2.11c).
+pub const COMO_SE_CALCULA: &str = "CÓMO SE CALCULA";
+/// The full provenance label that heads the sheet (R-0069 AC17).
+pub const PROCEDENCIA_COMPLETA: &str = "Calculado con un modelo de cuerpos rígidos, no medido.";
+/// The sheet's line for the leg joints (AC15).
+pub const PIERNAS_JUNTAS: &str = "Cadera y rodilla: las dos piernas juntas.";
+/// The drawing's own caveats (§2.9).
+pub const DIBUJO: &str = "Dibujo: el modelo es 2D y se viste en 3D; los dos lados se dibujan iguales; los anchos no se ajustan al cuerpo.";
+
+/// The measures' paragraph, before the list.
+pub const MEDIDAS: &str = "Medidas: ";
+
+/// The load's sentence for `kg` on the bar: whole as an integer, else to a
+/// tenth («62.5»). The bar's control steps by 2.5 kg, so a tenth is exact.
+#[must_use]
+pub fn carga(kg: f64) -> String {
+    let cantidad = if kg.fract() == 0.0 {
+        format!("{kg:.0}")
+    } else {
+        format!("{kg:.1}")
+    };
+    format!("Carga: {} en la barra.", con_unidad(&cantidad, "kg"))
+}
+
+/// The standard dorsiflexion's sentence, before its value.
+const DORSIFLEXION_ESTANDAR: &str = "El tobillo dobla lo del cuerpo estándar";
+
+/// `s`'s sentence on the sheet (§2.9, §2.11c). Exhaustive: a new assumption
+/// does not compile without one. `SinglePosture` has one sentence whatever
+/// its posture. The standard dorsiflexion's carries `dorsiflexion_deg`, the
+/// served value, when there is one. The squat's twelve are the owner's
+/// (2026-12-16); the others, served by no drawn exercise yet, are drafts.
+#[must_use]
+pub fn supuesto(s: Supuesto, dorsiflexion_deg: Option<f64>) -> String {
+    let fija = match s {
+        Supuesto::SagittalPlane => "Modelo 2D, de lado: lo que pasa de frente no se calcula.",
+        Supuesto::QuasiStatic => {
+            "Cada postura, quieta: sin aceleraciones. Donde la barra acelera, el momento real puede ser mayor."
+        }
+        Supuesto::RigidSegments => "Segmentos rígidos: el tronco no se curva.",
+        Supuesto::SinglePosture { .. } => "Cada número es de una postura, no de una repetición.",
+        Supuesto::SolvedBaseline => {
+            "Las posturas se calculan con las medidas del cuerpo; no se filmaron."
+        }
+        Supuesto::StraightBodyUpright => {
+            "Arriba, el cuerpo recto se inclina desde el tobillo hasta tener el centro de masa sobre el medio pie."
+        }
+        Supuesto::JointsAdvanceTogether => {
+            "De arriba al fondo, la pierna y el muslo giran juntos por convención; dónde pica cada momento depende de ella."
+        }
+        Supuesto::RigidTrunkLumbar => "El tronco es un solo segmento que gira en L5/S1.",
+        Supuesto::TableDerivedMasses => {
+            "Las masas de los segmentos son fracciones del peso corporal, de la tabla de Winter."
+        }
+        Supuesto::TableDerivedLengths => "Las longitudes que no se midieron salen de la misma tabla.",
+        Supuesto::BodyFatIgnored => "La grasa corporal no entra en el modelo.",
+        Supuesto::StandardDorsiflexion => {
+            return match dorsiflexion_deg {
+                Some(g) => format!("{DORSIFLEXION_ESTANDAR}: {g:.1}°."),
+                None => format!("{DORSIFLEXION_ESTANDAR}."),
+            };
+        }
+        Supuesto::KneesTrackFeet => "Las rodillas siguen la línea de los pies, vistas de frente.",
+        Supuesto::FixedRoot { at: Raiz::Shoulder } => "El hombro se toma como un punto fijo.",
+        Supuesto::BalanceNotModelled => "El equilibrio no se calcula.",
+        Supuesto::OneArm => "Los momentos son de un solo brazo.",
+        Supuesto::GripAtHandCom => "El agarre está en el centro de masa de la mano.",
+        Supuesto::InterpolatedMotion => {
+            "El ángulo de la articulación que se mueve avanza en línea recta entre sus extremos."
+        }
+        Supuesto::GenericCableStation => "Una polea genérica 1:1, sin fricción.",
+    };
+    fija.to_owned()
+}
+
+/// A served body measure's name on the sheet; `None` for a key the crate
+/// does not name (the sheet shows it as served).
+#[must_use]
+pub fn medida(clave: &str) -> Option<&'static str> {
+    Some(match clave {
+        "thigh" => "muslo",
+        "shank" => "pierna",
+        "trunk" => "tronco",
+        "dorsiflexion_deg" => "tobillo",
+        "upper_arm" => "brazo",
+        "forearm" => "antebrazo",
+        _ => return None,
+    })
+}
+
+/// Where a measure came from, as the sheet says it.
+#[must_use]
+pub fn fuente(f: Fuente) -> &'static str {
+    match f {
+        Fuente::Measured => "medido",
+        Fuente::Table => "tabla",
+        Fuente::Standard => "estándar",
+    }
+}
 
 /// A group's card (SPEC-0069 §2.11b): `fisico`'s texts (rotorf-sico
 /// `fbf/docs/estudio/README.md`), the calf's and the upper body's corrected
@@ -212,6 +312,11 @@ pub fn todos() -> Vec<String> {
         PROCEDENCIA,
         CALCULADO,
         SIN_COLOR,
+        COMO_SE_CALCULA,
+        PROCEDENCIA_COMPLETA,
+        PIERNAS_JUNTAS,
+        DIBUJO,
+        MEDIDAS,
     ]
     .iter()
     .map(|s| (*s).to_owned())
@@ -246,5 +351,75 @@ pub fn todos() -> Vec<String> {
     ] {
         v.push(postura(at));
     }
+    for s in SUPUESTOS {
+        v.push(supuesto(s, None));
+    }
+    v.push(carga(100.0));
+    for f in [Fuente::Measured, Fuente::Table, Fuente::Standard] {
+        v.push(fuente(f).to_owned());
+    }
+    for clave in [
+        "thigh",
+        "shank",
+        "trunk",
+        "dorsiflexion_deg",
+        "upper_arm",
+        "forearm",
+    ] {
+        v.extend(medida(clave).map(str::to_owned));
+    }
     v
 }
+
+/// One of each assumption, for [`todos`]: `SinglePosture`'s sentence is one
+/// for every posture. [`listado`] keeps it whole.
+const SUPUESTOS: [Supuesto; 19] = [
+    Supuesto::SagittalPlane,
+    Supuesto::QuasiStatic,
+    Supuesto::RigidSegments,
+    Supuesto::SinglePosture {
+        at: Posicion::Parallel,
+    },
+    Supuesto::SolvedBaseline,
+    Supuesto::RigidTrunkLumbar,
+    Supuesto::TableDerivedMasses,
+    Supuesto::TableDerivedLengths,
+    Supuesto::KneesTrackFeet,
+    Supuesto::BodyFatIgnored,
+    Supuesto::StraightBodyUpright,
+    Supuesto::JointsAdvanceTogether,
+    Supuesto::StandardDorsiflexion,
+    Supuesto::FixedRoot { at: Raiz::Shoulder },
+    Supuesto::BalanceNotModelled,
+    Supuesto::OneArm,
+    Supuesto::GripAtHandCom,
+    Supuesto::InterpolatedMotion,
+    Supuesto::GenericCableStation,
+];
+
+/// Does not compile when an assumption is added: list the new one in
+/// [`SUPUESTOS`] too, so [`todos`]' scans (AC20) see its sentence.
+const fn listado(s: Supuesto) {
+    match s {
+        Supuesto::SagittalPlane
+        | Supuesto::QuasiStatic
+        | Supuesto::RigidSegments
+        | Supuesto::SinglePosture { .. }
+        | Supuesto::SolvedBaseline
+        | Supuesto::RigidTrunkLumbar
+        | Supuesto::TableDerivedMasses
+        | Supuesto::TableDerivedLengths
+        | Supuesto::KneesTrackFeet
+        | Supuesto::BodyFatIgnored
+        | Supuesto::StraightBodyUpright
+        | Supuesto::JointsAdvanceTogether
+        | Supuesto::StandardDorsiflexion
+        | Supuesto::FixedRoot { .. }
+        | Supuesto::BalanceNotModelled
+        | Supuesto::OneArm
+        | Supuesto::GripAtHandCom
+        | Supuesto::InterpolatedMotion
+        | Supuesto::GenericCableStation => {}
+    }
+}
+const _: () = listado(Supuesto::SagittalPlane);

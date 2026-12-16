@@ -121,5 +121,8 @@ pub struct Estado {
     /// keeps it `None` outside the app's `Musculo`; `tarjeta::piezas` checks
     /// again, since the field is readable.
     pub tarjeta: Option<Grupo>,
+    /// «Cómo se calcula» is open (§2.4, §2.11c). [`crate::aplicar`] keeps it
+    /// `false` in a reel and never open with a card.
+    pub hoja: bool,
     pub(crate) ultima_ficha: u64,
 }
