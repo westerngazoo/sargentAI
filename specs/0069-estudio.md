@@ -584,8 +584,8 @@ the close button's cross.
   la sentadilla no calcula hombro ni codo.» (the lumbar is served). The
   abdomen, which the README does not name, says «Sin color: el modelo no
   reparte el momento lumbar entre músculos.», and the pectoral, trapecio
-  and antebrazo take the upper body's sentence; both wait for `fisico`'s
-  OK. The squat-specific sentences («la sentadilla», «el tobillo sí se
+  and antebrazo take the upper body's sentence; both approved by the
+  owner (2026-12-16). The squat-specific sentences («la sentadilla», «el tobillo sí se
   calcula») are revisited when another exercise is drawn. The cuádriceps
   omits the rectus femoris line (§2.7) until `fisico` confirms it.
 - **The preview** picks the card with a `<select>` (twelve groups and
@@ -978,7 +978,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-09 | 69-g1: the reverse changes animate too; a change to or from `RayosX` is the sweep alone; the blink check is on the painted image; the camera holds 0.25 s. | Owner, 2026-12-09, accepting the 69-g1 outline's recommendations. motoreel exposes no part ids in its output; the hold comes from motoreel-humano's own schedule. |
 | 2026-12-10 | 69-f3: the pill moves to the app bar under the title; the figure takes the whole scene band; its scale is fitted to each body, computed once per answer from the body alone, fixed across load, depth and turn. A future VS needs one shared scale for both figures. | Owner, 2026-12-10, accepting the 69-f3 outline's recommendations (a, a). Measured: the bar sets the width, the scene band the height, and the pill sat on the floor line, so any real gain needs the pill out of the scene. |
 | 2026-12-10 | 69-p2: the preview's panel wears the brand's roles with the crate's own faces (Saira 400, Saira Condensed 800), no new font file; the copies are committed in `vista-previa/fuentes/` and tested byte-identical to `assets/fonts/`; the panel keeps 260 px and only its buttons' size changes. | Owner, 2026-12-10, accepting the 69-p2 outline's recommendations (Q1 a, Q2 a). |
-| 2026-12-16 | 69-f2b splits into 69-f2b1 (the card) and 69-f2b2 (the «Cómo se calcula» sheet). The card opens through `Accion::Elegir(Option<Grupo>)` on `Estado::tarjeta`, only in the app's `Musculo`; the preview picks it before touch exists; 69-g2 maps a touch to the same action. The calf's and the upper body's card texts are corrected to what the squat serves. OpenStax 11.6 is quoted for `fisico` on the rectus femoris. Built with it, for the owner's review in the PR: the preview's `<select>` (not twelve buttons); 4 pt after the unit (the mockup's letter spacing); the qualifier on its own line after a four-digit number; the upper body's sentence for the pectoral, trapecio and antebrazo and a new abdomen sentence, both pending `fisico`. | Owner, 2026-12-16: «Q1 a, split en dos, lee OpenStax para el recto femoral». One piece was about 1,000 lines; the card's texts are `fisico`'s and can go first, the sheet's sentences wait for their OK. |
+| 2026-12-16 | 69-f2b splits into 69-f2b1 (the card) and 69-f2b2 (the «Cómo se calcula» sheet). The card opens through `Accion::Elegir(Option<Grupo>)` on `Estado::tarjeta`, only in the app's `Musculo`; the preview picks it before touch exists; 69-g2 maps a touch to the same action. The calf's and the upper body's card texts are corrected to what the squat serves. OpenStax 11.6 is quoted for `fisico` on the rectus femoris. Built with it, for the owner's review in the PR: the preview's `<select>` (not twelve buttons); 4 pt after the unit (the mockup's letter spacing); the qualifier on its own line after a four-digit number; the upper body's sentence for the pectoral, trapecio and antebrazo and a new abdomen sentence (both approved by the owner the same day: «Sí, a las dos cosas que preguntaste»). | Owner, 2026-12-16: «Q1 a, split en dos, lee OpenStax para el recto femoral». One piece was about 1,000 lines; the card's texts are `fisico`'s and can go first, the sheet's sentences wait for their OK. |
 
 ## Changelog
 
@@ -1079,3 +1079,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   four-digit number; the card's text in `textos::tarjeta`, the colour table
   in `grupos.rs` (§2.7); the slice's own choices in the decision row; 69-f2b1
   done.
+- 2026-12-16 — the abdomen's and the reused upper-body card texts approved
+  (owner).
