@@ -45,13 +45,10 @@ pub fn parrafos(r: &Respuesta) -> Vec<String> {
             frases.push(frase);
         }
     }
-    let medidas: Vec<String> = r.rango.body.iter().map(medida).collect();
+    let medidas: Vec<String> = r.rango.body.iter().map(|m| medida(r, m)).collect();
     let mut carga = Vec::new();
     if let Some(Valor::Numero(kg)) = r.rango.settings.get("bar_kg") {
-        carga.push(format!(
-            "Carga: {} en la barra.",
-            con_unidad(&cantidad(*kg), "kg")
-        ));
+        carga.push(textos::carga(*kg));
     }
     let piernas = r
         .rango
@@ -64,7 +61,11 @@ pub fn parrafos(r: &Respuesta) -> Vec<String> {
     }
     [
         frases.join(" "),
-        format!("Medidas: {}", medidas.join(" · ")),
+        if medidas.is_empty() {
+            String::new()
+        } else {
+            format!("{}{}", textos::MEDIDAS, medidas.join(" · "))
+        },
         carga.join(" "),
         textos::DIBUJO.to_owned(),
     ]
@@ -104,26 +105,27 @@ pub fn piezas(estado: &Estado) -> Vec<Pieza> {
     ps
 }
 
-/// One measure, «muslo 43 cm (tabla)»: metres in whole centimetres, degrees
-/// to a tenth; a key the crate does not name, as served.
-fn medida(m: &MedidaUsada) -> String {
+/// One measure, «muslo 43 cm (tabla)», in the unit the description serves
+/// for its key: metres in whole centimetres, degrees to a tenth, any other
+/// unit as served; a key the crate does not name, by its key.
+fn medida(r: &Respuesta, m: &MedidaUsada) -> String {
     let nombre = textos::medida(&m.key).unwrap_or(&m.key);
-    let valor = if m.key.ends_with("_deg") {
-        format!("{:.1}°", m.value)
-    } else {
-        // A served length is a few metres at most: its centimetres fit.
-        #[allow(clippy::cast_possible_truncation)]
-        let cm = (m.value * 100.0).round() as i64;
-        con_unidad(&cm.to_string(), "cm")
+    let unidad = r
+        .descripcion
+        .body
+        .iter()
+        .find(|d| d.key == m.key)
+        .map(|d| d.unit.as_str());
+    let valor = match unidad {
+        Some("m") => {
+            // A served length is a few metres at most: its centimetres fit.
+            #[allow(clippy::cast_possible_truncation)]
+            let cm = (m.value * 100.0).round() as i64;
+            con_unidad(&cm.to_string(), "cm")
+        }
+        Some("deg") => format!("{:.1}°", m.value),
+        Some(otra) => con_unidad(&m.value.to_string(), otra),
+        None => m.value.to_string(),
     };
     format!("{nombre} {valor} ({})", textos::fuente(m.source))
-}
-
-/// A load in kg: whole as an integer, else to a tenth («62.5»).
-fn cantidad(kg: f64) -> String {
-    if kg.fract() == 0.0 {
-        format!("{kg:.0}")
-    } else {
-        format!("{kg:.1}")
-    }
 }

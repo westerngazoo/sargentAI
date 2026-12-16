@@ -30,12 +30,12 @@ use estudio::reparto::{tam_px, y_px, ESCALA, LIENZO_APP};
 use estudio::tablero::{dibujar, Pieza};
 use estudio::textos::{self, supuesto};
 use estudio::{
-    aplicar, cuadro, tarjeta, tokens, Accion, Capa, Estado, Grupo, Modo, Posicion, Raiz, Respuesta,
-    Supuesto,
+    aplicar, cuadro, tarjeta, tokens, Accion, Capa, Estado, Fuente, Grupo, Medida, MedidaUsada,
+    Modo, Posicion, Raiz, Respuesta, Supuesto,
 };
 use motoreel::{Align, Rgb};
 
-use comun::{a_json, sentadilla, sentadilla_a};
+use comun::{a_json, clinica, sentadilla, sentadilla_a};
 use servido::{hacer, servir};
 
 /// The instant every sheet is drawn at.
@@ -209,6 +209,32 @@ fn parrafos_dibujados(ps: &[Pieza]) -> Vec<String> {
     v.into_iter().map(|(_, s)| s).collect()
 }
 
+/// The squat at every load and AC11 body: what, the answer, its load.
+fn barrido() -> Vec<(String, Respuesta, f64)> {
+    let mut cuerpos: Vec<(String, Respuesta, f64)> = Vec::new();
+    for kg in [0.0, 60.0, 100.0, 140.0, 200.0] {
+        cuerpos.push((format!("{kg} kg"), respuesta(&sentadilla(kg, &[])), kg));
+    }
+    for (clave, estandar) in [("thigh", 0.428_75), ("shank", 0.4305), ("trunk", 0.504)] {
+        for f in [0.8, 1.2] {
+            let v = (estandar * f * 200.0_f64).round() / 200.0;
+            cuerpos.push((
+                format!("{clave} {v}"),
+                respuesta(&sentadilla(100.0, &[(clave, v)])),
+                100.0,
+            ));
+        }
+    }
+    for altura in [1.40, 2.10] {
+        cuerpos.push((
+            format!("{altura} m"),
+            respuesta(&sentadilla_a(altura, 100.0)),
+            100.0,
+        ));
+    }
+    cuerpos
+}
+
 // ---------------------------------------------------------------- state --
 
 #[test]
@@ -360,6 +386,77 @@ fn every_sheet_string_is_in_todos_so_ac20_s_scans_cover_it() {
     }
 }
 
+#[test]
+fn no_sheet_text_says_anything_clinical() {
+    for (que, r, _) in barrido() {
+        for p in hoja::parrafos(&r) {
+            assert_eq!(clinica(&p), None, "{que}: «{p}»");
+        }
+    }
+}
+
+#[test]
+fn a_measure_shows_in_the_unit_its_description_serves() {
+    let mut r = respuesta(&sentadilla(100.0, &[]));
+    for (key, value, unit) in [
+        ("wrist_to_grip", 0.08, Some("m")),
+        ("forearm", 0.27, Some("m")),
+        ("stack_kg", 12.5, Some("kg")),
+        ("cop", 0.5, None),
+    ] {
+        r.rango.body.push(MedidaUsada {
+            key: key.to_owned(),
+            value,
+            source: Fuente::Measured,
+        });
+        if let Some(unit) = unit {
+            r.descripcion.body.push(Medida {
+                key: key.to_owned(),
+                unit: unit.to_owned(),
+                min: 0.0,
+                max: 100.0,
+                step: 0.01,
+                standard: None,
+            });
+        }
+    }
+    let medidas = &hoja::parrafos(&r)[1];
+    for esperada in [
+        "wrist_to_grip 8\u{202F}cm (medido)",
+        "antebrazo 27\u{202F}cm (medido)",
+        "stack_kg 12.5\u{202F}kg (medido)",
+        "cop 0.5 (medido)",
+    ] {
+        assert!(medidas.contains(esperada), "«{esperada}» in «{medidas}»");
+    }
+}
+
+#[test]
+fn without_measures_load_or_leg_joints_their_paragraphs_drop() {
+    let mut r = respuesta(&sentadilla(100.0, &[]));
+    r.rango.body.clear();
+    r.rango.settings.clear();
+    for f in &mut r.rango.frames {
+        f.moments.clear();
+    }
+    let ps = hoja::parrafos(&r);
+    assert_eq!(ps.len(), 2, "{ps:#?}");
+    assert!(ps[0].starts_with(textos::PROCEDENCIA_COMPLETA));
+    assert!(
+        ps[0].ends_with("El tobillo dobla lo del cuerpo estándar."),
+        "no served dorsiflexion, no number: {}",
+        ps[0]
+    );
+    assert_eq!(ps[1], textos::DIBUJO);
+}
+
+#[test]
+fn a_load_reads_whole_or_to_a_tenth() {
+    assert_eq!(textos::carga(100.0), "Carga: 100\u{202F}kg en la barra.");
+    assert_eq!(textos::carga(62.5), "Carga: 62.5\u{202F}kg en la barra.");
+    assert_eq!(textos::carga(0.0), "Carga: 0\u{202F}kg en la barra.");
+}
+
 // ----------------------------------------------------------- the drawing --
 
 #[test]
@@ -372,6 +469,7 @@ fn the_sheet_draws_its_title_and_paragraphs_as_the_caption_says() {
         .collect();
     assert_eq!(titulo.len(), 1);
     assert_eq!(titulo[0].texto, "CÓMO SE CALCULA");
+    assert!(casi(titulo[0].pt, 32.0));
     assert_eq!(titulo[0].color, token("bone"));
     let r = e.lugar.vigente.as_deref().expect("served");
     assert_eq!(parrafos_dibujados(&ps), hoja::parrafos(r));
@@ -423,28 +521,7 @@ fn the_sheet_lies_on_the_dial_from_134_pt_past_the_foot() {
 
 #[test]
 fn the_squat_s_sheet_fits_within_the_margins_at_every_load_and_ac11_body() {
-    let mut cuerpos: Vec<(String, Respuesta, f64)> = Vec::new();
-    for kg in [0.0, 60.0, 100.0, 140.0, 200.0] {
-        cuerpos.push((format!("{kg} kg"), respuesta(&sentadilla(kg, &[])), kg));
-    }
-    for (clave, estandar) in [("thigh", 0.428_75), ("shank", 0.4305), ("trunk", 0.504)] {
-        for f in [0.8, 1.2] {
-            let v = (estandar * f * 200.0_f64).round() / 200.0;
-            cuerpos.push((
-                format!("{clave} {v}"),
-                respuesta(&sentadilla(100.0, &[(clave, v)])),
-                100.0,
-            ));
-        }
-    }
-    for altura in [1.40, 2.10] {
-        cuerpos.push((
-            format!("{altura} m"),
-            respuesta(&sentadilla_a(altura, 100.0)),
-            100.0,
-        ));
-    }
-    for (que, r, kg) in cuerpos {
+    for (que, r, kg) in barrido() {
         let e = sin_efectos(
             &estado_con(r, kg, Modo::App, Capa::Piel),
             Accion::Hoja(true),

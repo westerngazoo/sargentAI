@@ -56,7 +56,7 @@ use estudio::{
 use motoreel::{Align, Fill, Paint, Prim2, Pt2, Rgb, Seg};
 use serde_json::{json, Value};
 
-use comun::{a_json, sentadilla};
+use comun::{a_json, clinica, plegar, sentadilla};
 use servido::{hacer, rechazada, servir, CUADROS_DETENIDA};
 
 /// The instant every board is drawn at: past every layer's animation.
@@ -131,25 +131,6 @@ const TARJETA_BASES_PT: (f64, f64) = (679.0, 699.0);
 const TARJETA_CIFRA_PT: f64 = 28.0;
 /// How far an «about» baseline may sit from the mockup's, pt.
 const CASI_PT: f64 = 1.0;
-
-/// AC20's words, case- and accent-folded (R-0045 AC14): safety, injury,
-/// prevention, diagnosis, treatment, rehabilitation, therapy, pain,
-/// prescription.
-const CLINICAS: [&str; 13] = [
-    "es seguro",
-    "seguro",
-    "lesion",
-    "lesiones",
-    "previene",
-    "prevenir",
-    "diagnostic",
-    "tratamiento",
-    "rehabilitacion",
-    "terapia",
-    "terapeut",
-    "dolor",
-    "prescri",
-];
 
 /// The units a number on the board may carry.
 const UNIDADES: [&str; 4] = ["N·m", "J", "W", "kg"];
@@ -554,28 +535,6 @@ fn pastilla_de(capa: Capa) -> &'static str {
 }
 
 // -------------------------------------------------------------- scanners --
-
-/// `s` lower-cased with its accents dropped.
-fn plegar(s: &str) -> String {
-    s.chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'á' | 'à' | 'ä' | 'â' => 'a',
-            'é' | 'è' | 'ë' | 'ê' => 'e',
-            'í' | 'ì' | 'ï' | 'î' => 'i',
-            'ó' | 'ò' | 'ö' | 'ô' => 'o',
-            'ú' | 'ù' | 'ü' | 'û' => 'u',
-            'ñ' => 'n',
-            otra => otra,
-        })
-        .collect()
-}
-
-/// The clinical word `s` contains, if any (AC20).
-fn clinica(s: &str) -> Option<&'static str> {
-    let plegado = plegar(s);
-    CLINICAS.into_iter().find(|w| plegado.contains(w))
-}
 
 /// Each unit in `s` that follows a number without exactly one U+202F.
 fn unidades_mal_puestas(s: &str) -> Vec<String> {

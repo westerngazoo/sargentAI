@@ -75,3 +75,47 @@ pub(crate) fn sentadilla_rechazada() -> (Description, ExerciseRange) {
 pub(crate) fn a_json<T: serde::Serialize>(valor: &T) -> String {
     serde_json::to_string(valor).expect("the library's types serialize")
 }
+
+/// AC20's words, case- and accent-folded (R-0045 AC14): safety, injury,
+/// prevention, diagnosis, treatment, rehabilitation, therapy, pain,
+/// prescription.
+const CLINICAS: [&str; 13] = [
+    "es seguro",
+    "seguro",
+    "lesion",
+    "lesiones",
+    "previene",
+    "prevenir",
+    "diagnostic",
+    "tratamiento",
+    "rehabilitacion",
+    "terapia",
+    "terapeut",
+    "dolor",
+    "prescri",
+];
+
+/// `s` lower-cased with its accents dropped.
+// Only the board's and the sheet's test files scan texts.
+#[allow(dead_code)]
+pub(crate) fn plegar(s: &str) -> String {
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'á' | 'à' | 'ä' | 'â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            otra => otra,
+        })
+        .collect()
+}
+
+/// The clinical word `s` contains, if any (AC20).
+#[allow(dead_code)]
+pub(crate) fn clinica(s: &str) -> Option<&'static str> {
+    let plegado = plegar(s);
+    CLINICAS.into_iter().find(|w| plegado.contains(w))
+}

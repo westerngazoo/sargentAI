@@ -621,10 +621,12 @@ AC11 body. The preview opens it with a «CÓMO SE CALCULA» button.
      whatever its posture;
   2. the measures the range ran on (`rango.body`), each with its source:
      «Medidas: muslo 43 cm (tabla) · pierna 43 cm (tabla) · tronco 50 cm
-     (tabla) · tobillo 38.8° (estándar)» (metres in whole centimetres,
-     degrees to a tenth; `medido`, `tabla`, `estándar`); a key the crate
-     does not name shows as served;
-  3. the load, «Carga: 100 kg en la barra.» (`settings.bar_kg`), and, when
+     (tabla) · tobillo 38.8° (estándar)», in the unit the description
+     serves for each key (metres in whole centimetres, degrees to a tenth,
+     any other unit as served; `medido`, `tabla`, `estándar`); a key the
+     crate does not name shows by its key; none served, no paragraph;
+  3. the load, «Carga: 100 kg en la barra.» (`settings.bar_kg`; the
+     control's 2.5 kg step keeps a tenth exact), and, when
      the hip or knee is served, «Cadera y rodilla: las dos piernas juntas.»;
   4. the drawing's caveats: «Dibujo: el modelo es 2D y se viste en 3D; los
      dos lados se dibujan iguales; los anchos no se ajustan al cuerpo.»
@@ -1025,7 +1027,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-10 | 69-f3: the pill moves to the app bar under the title; the figure takes the whole scene band; its scale is fitted to each body, computed once per answer from the body alone, fixed across load, depth and turn. A future VS needs one shared scale for both figures. | Owner, 2026-12-10, accepting the 69-f3 outline's recommendations (a, a). Measured: the bar sets the width, the scene band the height, and the pill sat on the floor line, so any real gain needs the pill out of the scene. |
 | 2026-12-10 | 69-p2: the preview's panel wears the brand's roles with the crate's own faces (Saira 400, Saira Condensed 800), no new font file; the copies are committed in `vista-previa/fuentes/` and tested byte-identical to `assets/fonts/`; the panel keeps 260 px and only its buttons' size changes. | Owner, 2026-12-10, accepting the 69-p2 outline's recommendations (Q1 a, Q2 a). |
 | 2026-12-16 | 69-f2b splits into 69-f2b1 (the card) and 69-f2b2 (the «Cómo se calcula» sheet). The card opens through `Accion::Elegir(Option<Grupo>)` on `Estado::tarjeta`, only in the app's `Musculo`; the preview picks it before touch exists; 69-g2 maps a touch to the same action. The calf's and the upper body's card texts are corrected to what the squat serves. OpenStax 11.6 is quoted for `fisico` on the rectus femoris. Built with it, for the owner's review in the PR: the preview's `<select>` (not twelve buttons); 4 pt after the unit (the mockup's letter spacing); the qualifier on its own line after a four-digit number; the upper body's sentence for the pectoral, trapecio and antebrazo and a new abdomen sentence (both approved by the owner the same day: «Sí, a las dos cosas que preguntaste»). | Owner, 2026-12-16: «Q1 a, split en dos, lee OpenStax para el recto femoral». One piece was about 1,000 lines; the card's texts are `fisico`'s and can go first, the sheet's sentences wait for their OK. |
-| 2026-12-16 | 69-f2b2: the «Cómo se calcula» sheet as outlined, with the squat's twelve draft sentences. | Owner, 2026-12-16, relayed: «Sí, a las dos cosas que preguntaste» (Q3, the sentences). |
+| 2026-12-16 | 69-f2b2: the «Cómo se calcula» sheet as outlined, with the squat's twelve sentences as proposed. | Owner, 2026-12-16, relayed: «Sí, a las dos cosas que preguntaste» (Q3, the sentences). |
 
 ## Changelog
 

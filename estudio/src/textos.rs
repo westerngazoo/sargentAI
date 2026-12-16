@@ -46,6 +46,21 @@ pub const PIERNAS_JUNTAS: &str = "Cadera y rodilla: las dos piernas juntas.";
 /// The drawing's own caveats (§2.9).
 pub const DIBUJO: &str = "Dibujo: el modelo es 2D y se viste en 3D; los dos lados se dibujan iguales; los anchos no se ajustan al cuerpo.";
 
+/// The measures' paragraph, before the list.
+pub const MEDIDAS: &str = "Medidas: ";
+
+/// The load's sentence for `kg` on the bar: whole as an integer, else to a
+/// tenth («62.5»). The bar's control steps by 2.5 kg, so a tenth is exact.
+#[must_use]
+pub fn carga(kg: f64) -> String {
+    let cantidad = if kg.fract() == 0.0 {
+        format!("{kg:.0}")
+    } else {
+        format!("{kg:.1}")
+    };
+    format!("Carga: {} en la barra.", con_unidad(&cantidad, "kg"))
+}
+
 /// The standard dorsiflexion's sentence, before its value.
 const DORSIFLEXION_ESTANDAR: &str = "El tobillo dobla lo del cuerpo estándar";
 
@@ -106,6 +121,8 @@ pub fn medida(clave: &str) -> Option<&'static str> {
         "shank" => "pierna",
         "trunk" => "tronco",
         "dorsiflexion_deg" => "tobillo",
+        "upper_arm" => "brazo",
+        "forearm" => "antebrazo",
         _ => return None,
     })
 }
@@ -299,6 +316,7 @@ pub fn todos() -> Vec<String> {
         PROCEDENCIA_COMPLETA,
         PIERNAS_JUNTAS,
         DIBUJO,
+        MEDIDAS,
     ]
     .iter()
     .map(|s| (*s).to_owned())
@@ -336,17 +354,25 @@ pub fn todos() -> Vec<String> {
     for s in SUPUESTOS {
         v.push(supuesto(s, None));
     }
+    v.push(carga(100.0));
     for f in [Fuente::Measured, Fuente::Table, Fuente::Standard] {
         v.push(fuente(f).to_owned());
     }
-    for clave in ["thigh", "shank", "trunk", "dorsiflexion_deg"] {
+    for clave in [
+        "thigh",
+        "shank",
+        "trunk",
+        "dorsiflexion_deg",
+        "upper_arm",
+        "forearm",
+    ] {
         v.extend(medida(clave).map(str::to_owned));
     }
     v
 }
 
 /// One of each assumption, for [`todos`]: `SinglePosture`'s sentence is one
-/// for every posture.
+/// for every posture. [`listado`] keeps it whole.
 const SUPUESTOS: [Supuesto; 19] = [
     Supuesto::SagittalPlane,
     Supuesto::QuasiStatic,
@@ -370,3 +396,30 @@ const SUPUESTOS: [Supuesto; 19] = [
     Supuesto::InterpolatedMotion,
     Supuesto::GenericCableStation,
 ];
+
+/// Does not compile when an assumption is added: list the new one in
+/// [`SUPUESTOS`] too, so [`todos`]' scans (AC20) see its sentence.
+const fn listado(s: Supuesto) {
+    match s {
+        Supuesto::SagittalPlane
+        | Supuesto::QuasiStatic
+        | Supuesto::RigidSegments
+        | Supuesto::SinglePosture { .. }
+        | Supuesto::SolvedBaseline
+        | Supuesto::RigidTrunkLumbar
+        | Supuesto::TableDerivedMasses
+        | Supuesto::TableDerivedLengths
+        | Supuesto::KneesTrackFeet
+        | Supuesto::BodyFatIgnored
+        | Supuesto::StraightBodyUpright
+        | Supuesto::JointsAdvanceTogether
+        | Supuesto::StandardDorsiflexion
+        | Supuesto::FixedRoot { .. }
+        | Supuesto::BalanceNotModelled
+        | Supuesto::OneArm
+        | Supuesto::GripAtHandCom
+        | Supuesto::InterpolatedMotion
+        | Supuesto::GenericCableStation => {}
+    }
+}
+const _: () = listado(Supuesto::SagittalPlane);

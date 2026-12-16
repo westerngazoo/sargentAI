@@ -249,7 +249,7 @@ pub(crate) fn parrafo(runs: &[(&str, bool)], arriba: f64, interlinea: f64) -> (V
     let (alto, base) = (interlinea, LINEA_PT.1 - (LINEA_PT.0 - interlinea) / 2.0);
     let mut ps = Vec::new();
     for (i, l) in lineas.iter().enumerate() {
-        #[allow(clippy::cast_precision_loss)] // a card has a handful of lines
+        #[allow(clippy::cast_precision_loss)] // a sheet has tens of lines
         let y = arriba + i as f64 * alto + base;
         let mut x = izquierda();
         for (s, marca) in l {
