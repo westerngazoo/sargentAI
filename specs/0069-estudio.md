@@ -890,7 +890,7 @@ Each slice is one PR of 100–400 lines, tests first.
   say both legs (AC15); work only when served, in the app only (AC19); no
   clinical word in any string (AC20); every piece in its band, nothing of
   the app at or below 1460 px in reel mode (AC22).
-- [ ] **69-f2b1. The muscle card.** `Estado::tarjeta`,
+- [x] **69-f2b1. The muscle card.** `Estado::tarjeta`,
   `Accion::Elegir`, `tarjeta.rs` (§2.4, §2.11b), and a card picker in the
   web preview; wired to touch in 69-g2. *Tests:* every group has its card,
   coloured exactly as §2.7 colours it (AC14); the number equals its board
@@ -1075,3 +1075,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   fonts and requests no other origin (owner, 2026-12-10).
 - 2026-12-16 — §2.4's card state and action, §2.11b the muscle card, 69-f2b
   split into 69-f2b1 and 69-f2b2, §2.7's OpenStax note (owner, 2026-12-16).
+- 2026-12-16 — 69-f2b1's architect review: the qualifier's own line after a
+  four-digit number; the card's text in `textos::tarjeta`, the colour table
+  in `grupos.rs` (§2.7); the slice's own choices in the decision row; 69-f2b1
+  done.
