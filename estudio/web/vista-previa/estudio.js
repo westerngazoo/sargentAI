@@ -18,6 +18,7 @@ const estado = document.getElementById('estado');
 const deslizador = document.getElementById('profundidad');
 const botonReproducir = document.getElementById('reproducir');
 const tarjeta = document.getElementById('tarjeta');
+const botonHoja = document.getElementById('hoja');
 
 const ahora = () => performance.now() / 1000;
 
@@ -116,7 +117,20 @@ for (const boton of document.querySelectorAll('[data-capa]')) {
     }
   });
 }
-tarjeta.addEventListener('change', () => enviar({ Elegir: tarjeta.value || null }));
+// One sheet at a time (§2.4): a card closes «Cómo se calcula», and the
+// sheet closes the card.
+tarjeta.addEventListener('change', () => {
+  if (enviar({ Elegir: tarjeta.value || null }) && tarjeta.value) {
+    botonHoja.setAttribute('aria-pressed', 'false');
+  }
+});
+botonHoja.addEventListener('click', () => {
+  const abrir = botonHoja.getAttribute('aria-pressed') !== 'true';
+  if (enviar({ Hoja: abrir })) {
+    botonHoja.setAttribute('aria-pressed', String(abrir));
+    if (abrir) tarjeta.value = '';
+  }
+});
 for (const boton of document.querySelectorAll('[data-carga]')) {
   boton.addEventListener('click', () => {
     if (enviar({ Carga: Number(boton.dataset.carga) })) marcar(boton);

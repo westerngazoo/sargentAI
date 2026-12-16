@@ -7,7 +7,8 @@
 //!   at a time (it closes the card, a card closes it); a layer change keeps
 //!   it; it asks the host for nothing.
 //! - Every assumption has its sentence; the squat's twelve are the owner's
-//!   (2026-12-16); each served one appears once, frames first.
+//!   (2026-12-16); each served one appears once, frames first, after the
+//!   full label in `bone`.
 //! - The text follows the served answer: the measures and their sources,
 //!   the served dorsiflexion, the load.
 //! - The caption is the sheet's text; every string is in `textos::todos()`
@@ -59,8 +60,8 @@ const DE_LA_SENTADILLA: [&str; 12] = [
     "Las masas de los segmentos son fracciones del peso corporal, de la tabla de Winter.",
     "Las longitudes que no se midieron salen de la misma tabla.",
     "La grasa corporal no entra en el modelo.",
-    "De arriba al fondo, la pierna y el muslo giran juntos por convención; dónde llega cada momento a su máximo depende de ella.",
-    "El tobillo se dobla como el del cuerpo estándar: 38.8°.",
+    "De arriba al fondo, la pierna y el muslo giran juntos por convención; dónde pica cada momento depende de ella.",
+    "El tobillo dobla lo del cuerpo estándar: 38.8°.",
 ];
 
 /// Every assumption the library can serve.
@@ -197,7 +198,7 @@ fn parrafos_dibujados(ps: &[Pieza]) -> Vec<String> {
     let mut v: Vec<(f64, String)> = Vec::new();
     for (y, l) in lineas(ps) {
         match v.last_mut() {
-            Some((ultima, s)) if casi(y - *ultima, tam_px(20.8)) => {
+            Some((ultima, s)) if casi(y - *ultima, tam_px(19.2)) => {
                 s.push(' ');
                 s.push_str(&l);
                 *ultima = y;
@@ -276,7 +277,14 @@ fn every_assumption_has_one_sentence_and_only_single_posture_shares_one() {
 fn the_squat_serves_the_twelve_approved_sentences_once_each_frames_first() {
     let r = respuesta(&sentadilla(100.0, &[]));
     let ps = hoja::parrafos(&r);
-    assert_eq!(ps[1], DE_LA_SENTADILLA.join(" "));
+    assert_eq!(
+        ps[0],
+        format!(
+            "{} {}",
+            textos::PROCEDENCIA_COMPLETA,
+            DE_LA_SENTADILLA.join(" ")
+        )
+    );
 }
 
 #[test]
@@ -285,8 +293,10 @@ fn the_sheet_s_paragraphs_for_the_standard_squat_at_100_kg() {
     assert_eq!(
         hoja::parrafos(&r),
         [
-            "Calculado con un modelo de cuerpos rígidos, no medido.".to_owned(),
-            DE_LA_SENTADILLA.join(" "),
+            format!(
+                "Calculado con un modelo de cuerpos rígidos, no medido. {}",
+                DE_LA_SENTADILLA.join(" ")
+            ),
             "Medidas: muslo 43\u{202F}cm (tabla) · pierna 43\u{202F}cm (tabla) · tronco 50\u{202F}cm (tabla) · tobillo 38.8° (estándar)".to_owned(),
             "Carga: 100\u{202F}kg en la barra. Cadera y rodilla: las dos piernas juntas.".to_owned(),
             "Dibujo: el modelo es 2D y se viste en 3D; los dos lados se dibujan iguales; los anchos no se ajustan al cuerpo.".to_owned(),
@@ -301,17 +311,17 @@ fn the_text_follows_the_served_measures_sources_and_load() {
         &[("thigh", 0.5), ("dorsiflexion_deg", 30.0)],
     ));
     let ps = hoja::parrafos(&r);
-    assert!(ps[2].contains("muslo 50\u{202F}cm (medido)"), "{}", ps[2]);
-    assert!(ps[2].contains("tobillo 30.0° (medido)"), "{}", ps[2]);
+    assert!(ps[1].contains("muslo 50\u{202F}cm (medido)"), "{}", ps[1]);
+    assert!(ps[1].contains("tobillo 30.0° (medido)"), "{}", ps[1]);
     assert!(
-        ps[3].starts_with("Carga: 62.5\u{202F}kg en la barra."),
+        ps[2].starts_with("Carga: 62.5\u{202F}kg en la barra."),
         "{}",
-        ps[3]
+        ps[2]
     );
     assert!(
-        !ps[1].contains("cuerpo estándar"),
+        !ps[0].contains("cuerpo estándar"),
         "a measured dorsiflexion is not the standard's: {}",
-        ps[1]
+        ps[0]
     );
 }
 
@@ -319,11 +329,11 @@ fn the_text_follows_the_served_measures_sources_and_load() {
 fn the_standard_dorsiflexion_sentence_carries_the_served_value() {
     assert_eq!(
         supuesto(Supuesto::StandardDorsiflexion, Some(41.0)),
-        "El tobillo se dobla como el del cuerpo estándar: 41.0°."
+        "El tobillo dobla lo del cuerpo estándar: 41.0°."
     );
     assert_eq!(
         supuesto(Supuesto::StandardDorsiflexion, None),
-        "El tobillo se dobla como el del cuerpo estándar."
+        "El tobillo dobla lo del cuerpo estándar."
     );
 }
 
@@ -365,13 +375,18 @@ fn the_sheet_draws_its_title_and_paragraphs_as_the_caption_says() {
     assert_eq!(titulo[0].color, token("bone"));
     let r = e.lugar.vigente.as_deref().expect("served");
     assert_eq!(parrafos_dibujados(&ps), hoja::parrafos(r));
-    let etiqueta = textos_de(&ps)
+    let hueso: Vec<&str> = textos_de(&ps)
         .into_iter()
-        .find(|t| t.texto.starts_with("Calculado"))
-        .expect("the label");
-    assert_eq!(etiqueta.color, token("bone"));
+        .filter(|t| t.cara == Cara::Saira && t.color == token("bone"))
+        .map(|t| t.texto)
+        .collect();
+    assert_eq!(
+        hueso.join(" ").trim_end(),
+        textos::PROCEDENCIA_COMPLETA,
+        "the label in bone"
+    );
     for t in textos_de(&ps) {
-        if t.cara == Cara::Saira && !t.texto.starts_with("Calculado") {
+        if t.cara == Cara::Saira && t.color != token("bone") {
             assert_eq!(t.color, token("monito-gris"), "«{}»", t.texto);
         }
     }

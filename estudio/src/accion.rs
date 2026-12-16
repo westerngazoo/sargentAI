@@ -25,6 +25,9 @@ pub enum Accion {
     /// card opens only in the app's `Musculo`; elsewhere this changes
     /// nothing.
     Elegir(Option<Grupo>),
+    /// Opens or closes «Cómo se calcula» (SPEC-0069 §2.4): in any layer, in
+    /// the app only; opening it closes the card.
+    Hoja(bool),
     /// Plays the repetition from the current depth.
     Reproducir,
     /// Stops at the depth reached.
@@ -134,6 +137,14 @@ pub fn aplicar(
         Accion::Elegir(Some(grupo)) => {
             if nuevo.capa == Capa::Musculo && nuevo.modo == Modo::App {
                 nuevo.tarjeta = Some(grupo);
+                nuevo.hoja = false;
+            }
+        }
+        Accion::Hoja(false) => nuevo.hoja = false,
+        Accion::Hoja(true) => {
+            if nuevo.modo == Modo::App {
+                nuevo.hoja = true;
+                nuevo.tarjeta = None;
             }
         }
         Accion::Reproducir => {
@@ -263,6 +274,7 @@ impl Estado {
             modo,
             tiempo_subida: None,
             tarjeta: None,
+            hoja: false,
             ultima_ficha: 0,
         };
         let efecto = estado.pedir();

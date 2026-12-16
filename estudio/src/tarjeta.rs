@@ -15,23 +15,24 @@ use crate::tablero::{derecha, izquierda, linea, magnitud, Pieza};
 use crate::textos::{self, Tarjeta};
 use crate::{tempo, tokens};
 
-/// The sheet's top, pt (the mockup's `.hoja`).
+/// The card's top, pt (the mockup's `.hoja`).
 const HOJA_PT: f64 = 578.0;
-/// The sheet's top corners, pt.
+/// A sheet's top corners, pt.
 const RADIO_PT: f64 = 22.0;
-/// The handle: its top, width and height, pt; it is `monito-gris` at half
-/// opacity over the sheet.
-const ASA_PT: (f64, f64, f64) = (588.0, 40.0, 4.0);
-/// The header band: the title and the close button, pt.
-const CABECERA_PT: (f64, f64) = (600.0, 644.0);
-/// The title's size and baseline, pt: its capitals centred in the header.
-const TITULO_PT: (f64, f64) = (32.0, 633.0);
+/// The handle: its top below the sheet's, width and height, pt; it is
+/// `monito-gris` at half opacity over the sheet.
+const ASA_PT: (f64, f64, f64) = (10.0, 40.0, 4.0);
+/// The header band below the sheet's top: the title and the close button, pt.
+const CABECERA_PT: (f64, f64) = (22.0, 66.0);
+/// The title's size and baseline below the sheet's top, pt: its capitals
+/// centred in the header.
+const TITULO_PT: (f64, f64) = (32.0, 55.0);
 /// The cross's half-size and stroke, pt (the mockup's 20 pt icon, a 12/24
 /// cross); the button is `reparto::BOTON_PT` round. Its ends are square, not
 /// the mockup's round caps (1 pt per end).
 const CRUZ_PT: (f64, f64) = (5.0, 2.0);
-/// Where the text starts under the header, pt.
-const CUERPO_PT: f64 = 646.0;
+/// Where the text starts below the sheet's top, under the header, pt.
+pub(crate) const CUERPO_PT: f64 = 68.0;
 /// Read text's line height and baseline within the line, pt (16 pt at 1.3).
 const LINEA_PT: (f64, f64) = (20.8, 16.0);
 /// The joint's line: its gap above, height and baseline, pt (Mono 16).
@@ -77,28 +78,25 @@ pub fn piezas(estado: &Estado, t: f64) -> Vec<Pieza> {
             };
             coloreada(donde, momento, &magnitud(m.moment), cuadro, nota)
         }
-        Tarjeta::SinColor(por_que) => parrafo(&[(por_que, false)], CUERPO_PT).0,
+        Tarjeta::SinColor(por_que) => {
+            parrafo(&[(por_que, false)], HOJA_PT + CUERPO_PT, LINEA_PT.0).0
+        }
     };
-    let mut ps = hoja();
-    ps.push(linea(
-        textos::nombre(grupo).to_owned(),
-        (Cara::SairaCondensada, TITULO_PT.0),
-        izquierda(),
-        TITULO_PT.1,
-        Align::Left,
-        tokens::HUESO_TEXTO,
-    ));
+    let mut ps = lamina(HOJA_PT, textos::nombre(grupo));
     ps.extend(cuerpo);
     ps
 }
 
-/// The sheet, its handle and its close button with the cross.
-fn hoja() -> Vec<Pieza> {
+/// A sheet from `arriba_pt` to the canvas's foot, in the mockup's style: its
+/// background, handle, close button with the cross, and `titulo`. The card's
+/// and «Cómo se calcula»'s (`hoja`); their text starts at
+/// `arriba_pt + CUERPO_PT`.
+pub(crate) fn lamina(arriba_pt: f64, titulo: &str) -> Vec<Pieza> {
     let radio = tam_px(RADIO_PT);
-    let arriba = y_px(HOJA_PT);
+    let arriba = y_px(arriba_pt);
     let (asa_y, asa_w, asa_h) = ASA_PT;
     let lado = tam_px(BOTON_PT);
-    let (bx, by) = (derecha() - lado, y_px(CABECERA_PT.0));
+    let (bx, by) = (derecha() - lado, y_px(arriba_pt + CABECERA_PT.0));
     let (cx, cy) = (bx + lado / 2.0, by + lado / 2.0);
     let (media, trazo) = (tam_px(CRUZ_PT.0), tam_px(CRUZ_PT.1));
     let cruz = |dx: f64| Pieza::Trazo {
@@ -120,7 +118,7 @@ fn hoja() -> Vec<Pieza> {
         },
         Pieza::Fondo {
             x_px: (LIENZO_APP.0 - tam_px(asa_w)) / 2.0,
-            y_px: y_px(asa_y),
+            y_px: y_px(arriba_pt + asa_y),
             ancho_px: tam_px(asa_w),
             alto_px: tam_px(asa_h),
             radio_px: tam_px(asa_h) / 2.0,
@@ -138,6 +136,14 @@ fn hoja() -> Vec<Pieza> {
         },
         cruz(media),
         cruz(-media),
+        linea(
+            titulo.to_owned(),
+            (Cara::SairaCondensada, TITULO_PT.0),
+            izquierda(),
+            arriba_pt + TITULO_PT.1,
+            Align::Left,
+            tokens::HUESO_TEXTO,
+        ),
     ]
 }
 
@@ -150,7 +156,7 @@ fn coloreada(
     cuadro: &Fotograma,
     nota: &[(&str, bool)],
 ) -> Vec<Pieza> {
-    let (mut ps, mut y) = parrafo(&[(donde, false)], CUERPO_PT);
+    let (mut ps, mut y) = parrafo(&[(donde, false)], HOJA_PT + CUERPO_PT, LINEA_PT.0);
     let (hueco, alto, base) = MOMENTO_PT;
     y += hueco;
     ps.push(linea(
@@ -203,16 +209,17 @@ fn coloreada(
         tokens::GRIS,
     ));
     y += alto + despues;
-    ps.extend(parrafo(nota, y).0);
+    ps.extend(parrafo(nota, y, LINEA_PT.0).0);
     ps
 }
 
-/// `runs` as read text from `arriba` pt: Saira 16 pt, wrapped greedily on
+/// `runs` as read text from `arriba` pt, `interlinea` pt apart (the card's
+/// [`LINEA_PT`]): Saira 16 pt, wrapped greedily on
 /// spaces at the margins (U+202F never breaks, so a number keeps its unit),
 /// `monito-gris` with the runs marked `true` in `bone`. The pieces, one per
 /// colour run per line, and where the text ends, pt. A word wider than the
 /// line takes a line of its own.
-fn parrafo(runs: &[(&str, bool)], arriba: f64) -> (Vec<Pieza>, f64) {
+pub(crate) fn parrafo(runs: &[(&str, bool)], arriba: f64, interlinea: f64) -> (Vec<Pieza>, f64) {
     let medida = |s: &str| ancho(s, Cara::Saira, LECTURA_PT) * ESCALA;
     let maximo = derecha() - izquierda();
     let mut lineas: Vec<Vec<(String, bool)>> = Vec::new();
@@ -238,7 +245,8 @@ fn parrafo(runs: &[(&str, bool)], arriba: f64) -> (Vec<Pieza>, f64) {
             _ => lineas.push(palabra),
         }
     }
-    let (alto, base) = LINEA_PT;
+    // The baseline sits as in the card's line, the leading split evenly.
+    let (alto, base) = (interlinea, LINEA_PT.1 - (LINEA_PT.0 - interlinea) / 2.0);
     let mut ps = Vec::new();
     for (i, l) in lineas.iter().enumerate() {
         #[allow(clippy::cast_precision_loss)] // a card has a handful of lines
