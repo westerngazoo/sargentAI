@@ -57,6 +57,20 @@ pub(crate) const BLANCO: Rgb = rgb(246, 248, 255);
 /// A meter's track (`ash-dim`).
 pub(crate) const VIA: Rgb = rgb(74, 75, 81);
 
+/// `a` carried `k` ∈ [0, 1] of the way toward `b`, channel by channel,
+/// rounded: what a flat `b` at opacity `k` over `a` shows. The scale's
+/// middle steps and the card's handle are such mixes, not palette tokens.
+pub(crate) fn mezcla(a: Rgb, b: Rgb, k: f64) -> Rgb {
+    // Each channel lies between two `u8`s, so the rounded mix fits one.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let canal = |x: u8, y: u8| (f64::from(x) + (f64::from(y) - f64::from(x)) * k).round() as u8;
+    Rgb {
+        r: canal(a.r, b.r),
+        g: canal(a.g, b.g),
+        b: canal(a.b, b.b),
+    }
+}
+
 /// Every solid token of `palette.toml`'s `[tokens]` table, by name (its rgba
 /// ones, `line`, `line-soft`, `red-dim`, `gold-dim`, are not copied: R-0069
 /// OQ-2, only solid tokens).

@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 
+use motoreel_humano::Grupo;
+
 use crate::ajuste::ErrorFigura;
 use crate::respuesta::Respuesta;
 
@@ -115,5 +117,9 @@ pub struct Estado {
     pub modo: Modo,
     /// The measured lift time, seconds (R-0069 OQ-7).
     pub tiempo_subida: Option<f64>,
+    /// The group whose card is open (SPEC-0069 §2.4, §2.11b). [`crate::aplicar`]
+    /// keeps it `None` outside the app's `Musculo`; `tarjeta::piezas` checks
+    /// again, since the field is readable.
+    pub tarjeta: Option<Grupo>,
     pub(crate) ultima_ficha: u64,
 }

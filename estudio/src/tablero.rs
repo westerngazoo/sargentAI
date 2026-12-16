@@ -19,7 +19,7 @@ use crate::reparto::{
 use crate::respuesta::{Articulacion, Momento};
 use crate::{grupos, tempo, textos, tokens};
 
-/// One piece of the board, in canvas px (y down).
+/// One piece of the board or the muscle card, in canvas px (y down).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pieza {
     /// A line of text: its baseline at `y_px`, aligned on `x_px`.
@@ -76,6 +76,17 @@ pub enum Pieza {
         relleno: Option<Rgb>,
         /// Its 1 pt border, if any.
         borde: Option<Rgb>,
+    },
+    /// A stroked segment: the card's close cross (69-f2b1).
+    Trazo {
+        /// Where it starts, px.
+        desde_px: (f64, f64),
+        /// Where it ends, px.
+        hasta_px: (f64, f64),
+        /// Its stroke's width, px (a negative one draws as 0).
+        ancho_px: f64,
+        /// Its colour, a solid palette token.
+        color: Rgb,
     },
 }
 
@@ -213,22 +224,40 @@ fn dibujar_una(p: &Pieza) -> Vec<Prim2> {
             relleno,
             borde,
         )],
+        Pieza::Trazo {
+            desde_px,
+            hasta_px,
+            ancho_px,
+            color,
+        } => vec![Prim2::Path {
+            subpaths: vec![Subpath {
+                start: reparto::unidades(desde_px.0, desde_px.1),
+                segs: vec![Seg::Line(reparto::unidades(hasta_px.0, hasta_px.1))],
+                closed: false,
+            }],
+            style: Style {
+                stroke: color,
+                width: ancho_px.max(0.0) / ESCALA,
+                alpha: 1.0,
+                fill: None,
+            },
+        }],
     }
 }
 
-/// The board's left edge, px.
-fn izquierda() -> f64 {
+/// The app's left margin, 34 pt: the board's and the card's left edge, px.
+pub(crate) fn izquierda() -> f64 {
     tam_px(MARGEN_PT)
 }
 
-/// The board's right edge, px.
-fn derecha() -> f64 {
+/// The app's right margin: the board's and the card's right edge, px.
+pub(crate) fn derecha() -> f64 {
     LIENZO.0 - tam_px(MARGEN_PT)
 }
 
 /// A text piece, anchored at `x_px` canvas px, its baseline at `y_pt` phone
 /// pt (the README's unit for heights).
-fn linea(
+pub(crate) fn linea(
     texto: String,
     (cara, pt): (Cara, f64),
     x_px: f64,
@@ -293,12 +322,17 @@ fn pastilla(capa: Capa) -> [Pieza; 2] {
     ]
 }
 
-/// `nm`'s size, rounded, its digit groups split, with its unit: the board
-/// never signs a moment. `nm` is served, so finite (served JSON has no NaN).
-fn cifra(nm: f64, unidad: &str) -> String {
+/// `nm`'s size, rounded, its digit groups split: the board never signs a
+/// moment. `nm` is served, so finite (served JSON has no NaN).
+pub(crate) fn magnitud(nm: f64) -> String {
     // A served moment or work is finite and far below u64::MAX.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    con_unidad(&miles(nm.abs().round() as u64), unidad)
+    miles(nm.abs().round() as u64)
+}
+
+/// [`magnitud`] with its unit.
+fn cifra(nm: f64, unidad: &str) -> String {
+    con_unidad(&magnitud(nm), unidad)
 }
 
 /// A leg row in `franja`: its number, its label (both legs, AC15), its
@@ -452,16 +486,7 @@ fn sin_color(momentos: &[Momento]) -> Option<Pieza> {
 /// Step `i`'s colour: from `monito-musculo` to `monito-naranja`, as the
 /// figure's lit group goes from its muscle to its load colour.
 fn encendida(i: u8) -> Rgb {
-    let k = fraccion(i);
-    let (a, b) = (tokens::MUSCULO[1], tokens::CARGA[1]);
-    // Each channel lies between two `u8`s, so the rounded mix fits one.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let mezcla = |x: u8, y: u8| (f64::from(x) + (f64::from(y) - f64::from(x)) * k).round() as u8;
-    Rgb {
-        r: mezcla(a.r, b.r),
-        g: mezcla(a.g, b.g),
-        b: mezcla(a.b, b.b),
-    }
+    tokens::mezcla(tokens::MUSCULO[1], tokens::CARGA[1], fraccion(i))
 }
 
 /// A meter `(x, y, ancho)` px: its track, its fill over `llena` in the

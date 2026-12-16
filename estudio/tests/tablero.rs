@@ -367,7 +367,7 @@ fn textos_de(ps: &[Pieza]) -> Vec<Txt<'_>> {
                 alinea: *alinea,
                 color: *color,
             }),
-            Pieza::Barra { .. } | Pieza::Fondo { .. } => None,
+            Pieza::Barra { .. } | Pieza::Fondo { .. } | Pieza::Trazo { .. } => None,
         })
         .collect()
 }
@@ -390,7 +390,7 @@ fn barras_de(ps: &[Pieza]) -> Vec<Bar> {
                 paso: *paso,
                 fuera: *fuera_de_escala,
             }),
-            Pieza::Texto { .. } | Pieza::Fondo { .. } => None,
+            Pieza::Texto { .. } | Pieza::Fondo { .. } | Pieza::Trazo { .. } => None,
         })
         .collect()
 }
@@ -415,7 +415,7 @@ fn fondos_de(ps: &[Pieza]) -> Vec<Fnd> {
                 relleno: *relleno,
                 borde: *borde,
             }),
-            Pieza::Texto { .. } | Pieza::Barra { .. } => None,
+            Pieza::Texto { .. } | Pieza::Barra { .. } | Pieza::Trazo { .. } => None,
         })
         .collect()
 }
@@ -426,6 +426,7 @@ fn y_de(p: &Pieza) -> f64 {
         Pieza::Texto { y_px: y, .. }
         | Pieza::Barra { y_px: y, .. }
         | Pieza::Fondo { y_px: y, .. } => *y,
+        Pieza::Trazo { desde_px, .. } => desde_px.1,
     }
 }
 
@@ -2035,6 +2036,8 @@ fn every_piece_lies_in_a_band_of_the_readme() {
                 } => franjas
                     .iter()
                     .any(|&f| en_franja(*y, f) && en_franja(y + alto_px, f)),
+                // The board draws no stroke (only the card does).
+                Pieza::Trazo { .. } => false,
             };
             assert!(dentro, "{que}: {p:?} lies in no band");
         }

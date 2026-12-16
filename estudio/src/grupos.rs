@@ -9,7 +9,8 @@ use crate::escala::{escala, fraccion, nivel};
 use crate::estado::Capa;
 use crate::respuesta::{Articulacion, GrupoResistente, Momento};
 
-/// Why a group the joint loads stays uncoloured; its card says so (69-f2).
+/// Why a group the joint loads stays uncoloured. The card's text is
+/// `textos::tarjeta`'s, tested to colour exactly the groups this table does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motivo {
     /// It crosses two joints: no single joint's moment is its colour.

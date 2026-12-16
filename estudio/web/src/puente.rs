@@ -7,7 +7,7 @@ use std::sync::Arc;
 use estudio::primlist::{self, ErrorPrimlist};
 use estudio::{
     aplicar, cuadro, tempo, Accion, Capa, Cuerpo, Efecto, ErrorAccion, ErrorRespuesta, Estado,
-    Ficha, Modo, Motivo, Respuesta,
+    Ficha, Grupo, Modo, Motivo, Respuesta,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -45,6 +45,7 @@ pub fn accion(json: &str) -> Result<Accion, ErrorPuente> {
         AccionJson::Girar(r) => Accion::Girar(r),
         AccionJson::VistaInicial => Accion::VistaInicial,
         AccionJson::Capa(c) => Accion::Capa(c.into()),
+        AccionJson::Elegir(g) => Accion::Elegir(g.map(Into::into)),
         AccionJson::Reproducir => Accion::Reproducir,
         AccionJson::Pausar => Accion::Pausar,
         AccionJson::Profundidad(k) => Accion::Profundidad(k),
@@ -179,6 +180,7 @@ enum AccionJson {
     Girar(f64),
     VistaInicial,
     Capa(CapaJson),
+    Elegir(Option<GrupoJson>),
     Reproducir,
     Pausar,
     Profundidad(f64),
@@ -209,6 +211,42 @@ impl From<CapaJson> for Capa {
             CapaJson::Piel => Capa::Piel,
             CapaJson::Musculo => Capa::Musculo,
             CapaJson::RayosX => Capa::RayosX,
+        }
+    }
+}
+
+/// A group by `motoreel-humano`'s variant name; `null` closes the card.
+#[derive(Deserialize)]
+enum GrupoJson {
+    Deltoides,
+    Pectoral,
+    Dorsal,
+    Trapecio,
+    Biceps,
+    Triceps,
+    Antebrazo,
+    Abdomen,
+    Gluteo,
+    Cuadriceps,
+    Isquiotibiales,
+    Pantorrilla,
+}
+
+impl From<GrupoJson> for Grupo {
+    fn from(g: GrupoJson) -> Self {
+        match g {
+            GrupoJson::Deltoides => Grupo::Deltoides,
+            GrupoJson::Pectoral => Grupo::Pectoral,
+            GrupoJson::Dorsal => Grupo::Dorsal,
+            GrupoJson::Trapecio => Grupo::Trapecio,
+            GrupoJson::Biceps => Grupo::Biceps,
+            GrupoJson::Triceps => Grupo::Triceps,
+            GrupoJson::Antebrazo => Grupo::Antebrazo,
+            GrupoJson::Abdomen => Grupo::Abdomen,
+            GrupoJson::Gluteo => Grupo::Gluteo,
+            GrupoJson::Cuadriceps => Grupo::Cuadriceps,
+            GrupoJson::Isquiotibiales => Grupo::Isquiotibiales,
+            GrupoJson::Pantorrilla => Grupo::Pantorrilla,
         }
     }
 }

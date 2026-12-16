@@ -18,6 +18,7 @@ pub mod primlist;
 pub mod reparto;
 mod respuesta;
 pub mod tablero;
+pub mod tarjeta;
 pub mod tempo;
 pub mod textos;
 pub mod tokens;
@@ -26,6 +27,9 @@ pub mod transicion;
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};
 pub use cuadro::{capas_del_cuadro, cuadro};
 pub use estado::{Cambio, Capa, Colocacion, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
+/// The figure's muscle groups, as `motoreel-humano` names them: the card's
+/// key (`Estado::tarjeta`, `Accion::Elegir`).
+pub use motoreel_humano::Grupo;
 
 pub use respuesta::{
     Articulacion, Descripcion, ErrorRespuesta, Fin, Fotograma, Fuente, GrupoControl,

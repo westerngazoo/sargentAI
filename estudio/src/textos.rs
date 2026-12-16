@@ -1,11 +1,14 @@
-//! SPEC-0069 §2.2, §2.7, §2.9 — every Spanish string the board shows,
-//! written once: the texts of rotorf-sico's `fbf/docs/estudio/README.md`,
-//! with the owner's provenance label (R-0069 AC17). `todos` lists the fixed
-//! ones, so the scan for clinical words (AC20) covers every one.
+//! SPEC-0069 §2.2, §2.7, §2.9, §2.11b — every Spanish string the board and
+//! the muscle card show, written once: the texts of rotorf-sico's
+//! `fbf/docs/estudio/README.md`, with the owner's provenance label (R-0069
+//! AC17). `todos` lists the fixed ones, so the scan for clinical words
+//! (AC20) covers every one.
+
+use motoreel_humano::Grupo;
 
 use crate::estado::Capa;
 use crate::letras::{con_unidad, miles};
-use crate::respuesta::Articulacion;
+use crate::respuesta::{Articulacion, Posicion};
 
 /// The board's header while the figure carries colour (R-0069 AC13): the
 /// colour is a joint's magnitude, not a muscle's.
@@ -33,6 +36,109 @@ pub const PROCEDENCIA: &str = "calculado con un modelo de cuerpos rígidos";
 pub const CALCULADO: &str = "calculado";
 /// What the compact line of the uncoloured moments opens with (§2.7).
 pub const SIN_COLOR: &str = "sin color";
+
+/// A group's card (SPEC-0069 §2.11b): `fisico`'s texts (rotorf-sico
+/// `fbf/docs/estudio/README.md`), the calf's and the upper body's corrected
+/// to what the squat serves (owner, 2026-12-16).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tarjeta {
+    /// A group a joint's moment colours (§2.7).
+    Color {
+        /// The joint whose moment it takes.
+        articulacion: Articulacion,
+        /// Where it is and what it does.
+        donde: &'static str,
+        /// The moment's name, both legs (AC15).
+        momento: &'static str,
+        /// What the colour is, in runs; `true` marks the key phrase.
+        nota: &'static [(&'static str, bool)],
+    },
+    /// A group without colour, and why (AC14).
+    SinColor(&'static str),
+}
+
+/// The uncoloured upper body's card: the squat serves no shoulder or elbow.
+const SIN_TREN_SUPERIOR: &str = "Sin color: la sentadilla no calcula hombro ni codo.";
+
+/// `g`'s card. Exhaustive: a group the figure gains does not compile
+/// without one. The cuádriceps omits the rectus femoris line until `fisico`
+/// confirms it (§2.7).
+#[must_use]
+pub fn tarjeta(g: Grupo) -> Tarjeta {
+    match g {
+        Grupo::Gluteo => Tarjeta::Color {
+            articulacion: Articulacion::Hip,
+            donde: "Atrás de la cadera. Extiende la cadera.",
+            momento: "MOMENTO EN LAS DOS CADERAS",
+            nota: &[
+                ("Es lo que ", false),
+                ("piden las caderas", true),
+                (
+                    ", no lo que trabaja el glúteo. También las extienden los isquiotibiales y el aductor mayor.",
+                    false,
+                ),
+            ],
+        },
+        Grupo::Cuadriceps => Tarjeta::Color {
+            articulacion: Articulacion::Knee,
+            donde: "Extiende la rodilla.",
+            momento: "MOMENTO EN LAS DOS RODILLAS",
+            nota: &[
+                ("Es lo que ", false),
+                ("piden las rodillas", true),
+                (", no lo que trabaja el cuádriceps.", false),
+            ],
+        },
+        Grupo::Isquiotibiales => Tarjeta::SinColor(
+            "Sin color: cruzan la cadera y la rodilla, y el modelo no reparte el momento entre músculos.",
+        ),
+        Grupo::Pantorrilla => Tarjeta::SinColor(
+            "Sin color por ahora: el tobillo sí se calcula, pero el gemelo también cruza la rodilla.",
+        ),
+        Grupo::Abdomen => {
+            Tarjeta::SinColor("Sin color: el modelo no reparte el momento lumbar entre músculos.")
+        }
+        Grupo::Deltoides
+        | Grupo::Pectoral
+        | Grupo::Dorsal
+        | Grupo::Trapecio
+        | Grupo::Biceps
+        | Grupo::Triceps
+        | Grupo::Antebrazo => Tarjeta::SinColor(SIN_TREN_SUPERIOR),
+    }
+}
+
+/// `g`'s name, the card's title.
+#[must_use]
+pub fn nombre(g: Grupo) -> &'static str {
+    match g {
+        Grupo::Deltoides => "DELTOIDES",
+        Grupo::Pectoral => "PECTORAL",
+        Grupo::Dorsal => "DORSAL",
+        Grupo::Trapecio => "TRAPECIO",
+        Grupo::Biceps => "BÍCEPS",
+        Grupo::Triceps => "TRÍCEPS",
+        Grupo::Antebrazo => "ANTEBRAZO",
+        Grupo::Abdomen => "ABDOMEN",
+        Grupo::Gluteo => "GLÚTEO",
+        Grupo::Cuadriceps => "CUÁDRICEPS",
+        Grupo::Isquiotibiales => "ISQUIOTIBIALES",
+        Grupo::Pantorrilla => "PANTORRILLA",
+    }
+}
+
+/// The card number's qualifier: the served posture, then the provenance's
+/// short form (§2.9); a frame that names no posture says only the latter.
+#[must_use]
+pub fn postura(at: Option<Posicion>) -> String {
+    let donde = match at {
+        Some(Posicion::Parallel) => "en el fondo",
+        Some(Posicion::Upright) => "arriba",
+        Some(Posicion::Partial) => "en esta postura",
+        None => return CALCULADO.to_owned(),
+    };
+    format!("{donde} · {CALCULADO}")
+}
 
 /// A board row's label: the leg joints say both legs (R-0069 AC15), and in
 /// the muscle layer the group the joint colours. v1's board has rows for the
@@ -115,6 +221,30 @@ pub fn todos() -> Vec<String> {
             v.push(fila(art, capa));
         }
         v.push(corto(art).to_owned());
+    }
+    for g in Grupo::TODOS {
+        v.push(nombre(g).to_owned());
+        match tarjeta(g) {
+            Tarjeta::Color {
+                donde,
+                momento,
+                nota,
+                ..
+            } => {
+                v.push(donde.to_owned());
+                v.push(momento.to_owned());
+                v.push(nota.iter().map(|&(s, _)| s).collect());
+            }
+            Tarjeta::SinColor(s) => v.push(s.to_owned()),
+        }
+    }
+    for at in [
+        None,
+        Some(Posicion::Parallel),
+        Some(Posicion::Upright),
+        Some(Posicion::Partial),
+    ] {
+        v.push(postura(at));
     }
     v
 }
