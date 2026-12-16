@@ -26,7 +26,7 @@ use std::sync::{Arc, OnceLock};
 use estudio::primlist::{codificar, decodificar};
 use estudio::{
     aplicar, cuadro, tempo, Accion, Capa, Cuerpo, Efecto, ErrorAccion, ErrorRespuesta, Estado,
-    Ficha, Modo, Motivo, Respuesta,
+    Ficha, Grupo, Modo, Motivo, Respuesta,
 };
 use estudio_web::puente::{accion, efectos, modo, ErrorPuente, Sesion};
 use serde_json::{json, Value};
@@ -225,6 +225,45 @@ fn datos_fallidos_reads_each_motivo() {
 }
 
 // ------------------------------------------------------ refused actions --
+
+#[test]
+fn elegir_reads_each_group_by_its_name_and_null_as_none() {
+    for g in Grupo::TODOS {
+        let j = json!({ "Elegir": format!("{g:?}") }).to_string();
+        assert_eq!(leida(&j), Accion::Elegir(Some(g)), "{j}");
+    }
+    assert_eq!(leida(r#"{"Elegir": null}"#), Accion::Elegir(None));
+}
+
+#[test]
+fn elegir_an_unknown_group_is_a_json_error() {
+    for j in [
+        r#"{"Elegir": "Nalga"}"#,
+        r#"{"Elegir": "gluteo"}"#,
+        r#"{"Elegir": 3}"#,
+        r#"{"Elegir": ["Gluteo"]}"#,
+        r#""Elegir""#,
+    ] {
+        assert!(
+            matches!(accion(j), Err(ErrorPuente::Json(_))),
+            "{j}: {:?}",
+            accion(j)
+        );
+    }
+}
+
+#[test]
+fn a_session_opens_and_closes_a_card_through_elegir() {
+    let mut s = servida_sesion();
+    hacer(&mut s, r#"{"Capa": "Musculo"}"#, 0.0);
+    let cerrada = primitivas(&s, T);
+    assert_eq!(hacer(&mut s, r#"{"Elegir": "Gluteo"}"#, 0.0), json!([]));
+    assert_eq!(s.estado().tarjeta, Some(Grupo::Gluteo));
+    assert!(primitivas(&s, T) > cerrada, "the card is drawn");
+    hacer(&mut s, r#"{"Elegir": null}"#, 0.0);
+    assert_eq!(s.estado().tarjeta, None);
+    assert_eq!(primitivas(&s, T), cerrada);
+}
 
 #[test]
 fn malformed_json_is_a_json_error() {
