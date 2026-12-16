@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Estudio · vista previa</title>
   <meta name="claude:search" content="An interactive 3D figure doing a back squat with a barbell, drawn in the browser. Drag to turn it, slide the depth, play the repetition, switch between skin, muscle and x-ray layers, and pick 60, 100 or 140 kg; the board shows the hip and knee joint torque and the work of the lift. Dark navy screen in a phone-shaped panel with controls beside it.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600&display=swap">
   <style>
+    /* The brand's roles (rotorf-sico palette.toml [fonts]): body = Saira 400,
+       display = Saira Condensed 800. Copies of the crate's own faces, as
+       `estudio/assets/fonts/` holds them: the page's served root cannot reach
+       that folder (tests/pagina.rs keeps them identical). Unsubset: Saira
+       Condensed's licence reserves the name «Saira» for modified fonts. */
+    @font-face { font-family: "Saira"; font-weight: 400; src: url("fuentes/Saira-400.ttf") format("truetype"); }
+    @font-face { font-family: "Saira Condensed"; font-weight: 800; src: url("fuentes/SairaCondensed-800.ttf") format("truetype"); }
     :root {
       --fondo: #0b0f26;
       --marino: #101633;       /* monito-marino */
@@ -25,7 +29,7 @@
       min-height: 100dvh;
       background: var(--fondo);
       color: var(--gris);
-      font-family: "Saira Condensed", "Arial Narrow", system-ui, sans-serif;
+      font-family: "Saira", system-ui, sans-serif;
       display: flex;
       gap: var(--margen);
       padding: var(--margen);
@@ -43,13 +47,13 @@
     }
     canvas:active { cursor: grabbing; }
     aside { display: flex; flex-direction: column; gap: 14px; width: 260px; }
-    h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.04em; color: var(--blanco); }
+    h1 { margin: 0; font-family: "Saira Condensed", system-ui, sans-serif; font-size: 18px; font-weight: 800; letter-spacing: 0.04em; color: var(--blanco); }
     .grupo { display: flex; gap: 6px; flex-wrap: wrap; }
     button {
       flex: 1;
       padding: 8px 10px;
       font: inherit;
-      font-size: 15px;
+      font-size: 12.5px; /* the widest that keeps every label on one line in Saira */
       letter-spacing: 0.06em;
       color: var(--gris);
       background: var(--marino);
@@ -64,6 +68,8 @@
     label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; letter-spacing: 0.06em; }
     input[type="range"] { width: 100%; accent-color: var(--cian); }
     #estado { min-height: 1.2em; margin: 0; font-size: 13px; color: var(--naranja); overflow-wrap: anywhere; }
+    #fuentes { margin: 0; font-size: 12px; }
+    #fuentes a { color: var(--gris); }
     @media (max-width: 640px) {
       body { flex-direction: column; align-items: stretch; }
       canvas { width: 100%; }
@@ -93,6 +99,9 @@
       <button data-grupo="carga" data-carga="140" aria-pressed="false">140 kg</button>
     </div>
     <p id="estado" role="status" aria-live="polite"></p>
+    <p id="fuentes">Letras Saira y Saira Condensed, SIL Open Font License 1.1:
+      <a href="fuentes/Saira-OFL.txt">Saira</a> ·
+      <a href="fuentes/SairaCondensed-OFL.txt">Saira Condensed</a></p>
   </aside>
   <script type="module" src="./estudio.js"></script>
 </body>

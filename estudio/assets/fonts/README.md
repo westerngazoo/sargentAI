@@ -16,3 +16,7 @@ SHA-256 of the fonts as copied (2026-12-03):
 c2b8fafec1327b210c62f7b0b5c6dd7b8d204f7ff5ed2cbc342706606cbda02e  SairaCondensed-800.ttf
 3386a05f6ece969e4537de6be894170d20558e82f7d56c8c5d332972ef172160  JetBrainsMono-500.ttf
 ```
+
+The web preview serves copies of Saira 400 and Saira Condensed 800, with their licences, from
+`estudio/web/vista-previa/fuentes/` (its served root cannot reach this folder; 69-p2).
+`estudio/web/tests/pagina.rs` keeps them byte-identical to these: change both together.
