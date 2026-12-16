@@ -120,6 +120,7 @@ pub struct Estado {
     pub modo: Modo,                    // App | Reel
     pub tiempo_subida: Option<f64>,    // seconds, measured (R-0069 OQ-7)
     pub tarjeta: Option<motoreel_humano::Grupo>, // the open card's group (69-f2b1; 69-g2's `tocado`)
+    pub hoja: bool,                    // «Cómo se calcula» is open (69-f2b2)
     // 69-h: `aros`, the reel's touch rings, pruned after 0.15 s.
 }
 pub struct Lugar {
@@ -173,6 +174,12 @@ in the app: elsewhere `Elegir(Some(_))` changes nothing (a touch on the skin
 or in a reel has no card; the reel's compact card is 69-h's), and changing
 the layer closes it. 69-g2 only translates a touch (a muscle, a board row,
 the legend) into this action. *Owner, 2026-12-16 (Q1 a).*
+
+**The sheet (69-f2b2).** `Accion::Hoja(bool)` opens or closes «Cómo se
+calcula». It opens in any layer, in the app only (a reel carries the same
+text as its caption instead). One sheet at a time: opening the sheet closes
+the card, opening a card closes the sheet. A layer change leaves the sheet
+as it is.
 
 `girar` while the skin starts to open accumulates into `giro_pendiente`
 (wrapped, so it stays finite), and so does `vista_inicial`'s jump; the drawn
@@ -594,6 +601,39 @@ the close button's cross.
   drawn frame or a scale (no board), or for a coloured group whose joint the
   frame does not serve.
 
+### 2.11c The «Cómo se calcula» sheet (69-f2b2)
+
+`hoja.rs` assembles the sheet's text from the drawn `Respuesta` (§2.9,
+AC17) and draws it in the card's style, taller: from under the app bar
+(134 pt) to the canvas's foot, covering the scene, with the card's handle,
+close button and 34 pt margins. No scrolling (that needs touch): the
+squat's text fits, tested at every load and AC11 body.
+
+- **Title** «CÓMO SE CALCULA», Saira Condensed 800, 32 pt, `bone`.
+- **Then, read text** (Saira 16 pt, 20.8 pt lines, wrapped as the card's,
+  `monito-gris`), one paragraph each, 8 pt apart:
+  1. the full label, «Calculado con un modelo de cuerpos rígidos, no
+     medido.», in `bone`;
+  2. one sentence per served assumption, the range's and every frame's,
+     once each in order of first appearance (frames first), flowing as one
+     paragraph; `SinglePosture` is one sentence whatever its posture;
+  3. the measures the range ran on (`rango.body`), each with its source:
+     «Medidas: muslo 43 cm (tabla) · pierna 43 cm (tabla) · tronco 50 cm
+     (tabla) · tobillo 38.8° (estándar)» (metres in whole centimetres,
+     degrees to a tenth; `medido`, `tabla`, `estándar`); a key the crate
+     does not name shows as served;
+  4. the load, «Carga: 100 kg en la barra» (`settings.bar_kg`), and, when
+     the hip or knee is served, «Cadera y rodilla: las dos piernas juntas.»;
+  5. the drawing's caveats: «Dibujo: el modelo es 2D y se viste en 3D; los
+     dos lados se dibujan iguales; los anchos no se ajustan al cuerpo.»
+- **The sentences** live in `textos::supuesto`, an exhaustive `match`; the
+  squat's twelve are the ones the owner approved (2026-12-16), the
+  standard dorsiflexion's carrying the served value. The others, which no
+  drawn exercise serves yet, are drafts for the owner's review in the PR.
+- **The caption.** `hoja::texto(&Respuesta)` is the same paragraphs, one per
+  line, without the title: the reel's caption (69-h writes it).
+- **No sheet** with it closed, in a reel, or before an answer.
+
 ### 2.12 The backend (slice 69-a)
 
 Two fields added to `ExerciseRange`, served by every model; additive, so
@@ -901,9 +941,13 @@ Each slice is one PR of 100–400 lines, tests first.
   closes it.
 - [ ] **69-f2b2. The «Cómo se calcula» sheet.** `hoja` (one sentence per
   served assumption, an exhaustive `match`; the reel's caption) and
-  `Accion::Hoja(bool)`; opening one sheet closes the other. *Tests:* every
-  assumption has its sentence (AC17); no clinical word (AC20). The
-  sentences need the owner's or `fisico`'s OK.
+  `Accion::Hoja(bool)`; opening one sheet closes the other (§2.4, §2.11c);
+  a «CÓMO SE CALCULA» button in the web preview. *Tests:* every assumption
+  has its sentence (AC17); the text follows the served answer (measures,
+  sources, load); no clinical word (AC20); it fits from 134 pt to the foot
+  at every load and AC11 body; the caption is the sheet's text; a number
+  never leaves its unit. The squat's sentences approved by the owner
+  (2026-12-16).
 - [x] **69-f3. A bigger figure, the pill off its feet.** `colocacion`,
   the region to 960 px, the pill in the app bar (§2.10, §2.11a; owner,
   2026-12-10). *Tests:* every 15°, at three depths, three heights and in
@@ -979,6 +1023,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-10 | 69-f3: the pill moves to the app bar under the title; the figure takes the whole scene band; its scale is fitted to each body, computed once per answer from the body alone, fixed across load, depth and turn. A future VS needs one shared scale for both figures. | Owner, 2026-12-10, accepting the 69-f3 outline's recommendations (a, a). Measured: the bar sets the width, the scene band the height, and the pill sat on the floor line, so any real gain needs the pill out of the scene. |
 | 2026-12-10 | 69-p2: the preview's panel wears the brand's roles with the crate's own faces (Saira 400, Saira Condensed 800), no new font file; the copies are committed in `vista-previa/fuentes/` and tested byte-identical to `assets/fonts/`; the panel keeps 260 px and only its buttons' size changes. | Owner, 2026-12-10, accepting the 69-p2 outline's recommendations (Q1 a, Q2 a). |
 | 2026-12-16 | 69-f2b splits into 69-f2b1 (the card) and 69-f2b2 (the «Cómo se calcula» sheet). The card opens through `Accion::Elegir(Option<Grupo>)` on `Estado::tarjeta`, only in the app's `Musculo`; the preview picks it before touch exists; 69-g2 maps a touch to the same action. The calf's and the upper body's card texts are corrected to what the squat serves. OpenStax 11.6 is quoted for `fisico` on the rectus femoris. Built with it, for the owner's review in the PR: the preview's `<select>` (not twelve buttons); 4 pt after the unit (the mockup's letter spacing); the qualifier on its own line after a four-digit number; the upper body's sentence for the pectoral, trapecio and antebrazo and a new abdomen sentence (both approved by the owner the same day: «Sí, a las dos cosas que preguntaste»). | Owner, 2026-12-16: «Q1 a, split en dos, lee OpenStax para el recto femoral». One piece was about 1,000 lines; the card's texts are `fisico`'s and can go first, the sheet's sentences wait for their OK. |
+| 2026-12-16 | 69-f2b2: the «Cómo se calcula» sheet as outlined, with the squat's twelve draft sentences. | Owner, 2026-12-16, relayed: «Sí, a las dos cosas que preguntaste» (Q3, the sentences). |
 
 ## Changelog
 
@@ -1081,3 +1126,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   done.
 - 2026-12-16 — the abdomen's and the reused upper-body card texts approved
   (owner).
+- 2026-12-16 — §2.4's sheet state and action, §2.11c the «Cómo se calcula»
+  sheet; its squat sentences approved (owner, 2026-12-16).
