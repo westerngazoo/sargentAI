@@ -19,7 +19,7 @@ use crate::reparto::{
 use crate::respuesta::{Articulacion, Momento};
 use crate::{grupos, tempo, textos, tokens};
 
-/// One piece of the board, in canvas px (y down).
+/// One piece of the board or the muscle card, in canvas px (y down).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pieza {
     /// A line of text: its baseline at `y_px`, aligned on `x_px`.
@@ -245,12 +245,12 @@ fn dibujar_una(p: &Pieza) -> Vec<Prim2> {
     }
 }
 
-/// The board's left edge, px.
+/// The app's left margin, 34 pt: the board's and the card's left edge, px.
 pub(crate) fn izquierda() -> f64 {
     tam_px(MARGEN_PT)
 }
 
-/// The board's right edge, px.
+/// The app's right margin: the board's and the card's right edge, px.
 pub(crate) fn derecha() -> f64 {
     LIENZO.0 - tam_px(MARGEN_PT)
 }

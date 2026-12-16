@@ -485,35 +485,21 @@ fn the_qualifier_names_the_served_posture_and_its_provenance() {
 }
 
 #[test]
-fn every_card_string_is_in_todos_so_ac20_s_scans_cover_it() {
+fn every_text_a_card_draws_comes_from_todos_so_ac20_s_scans_cover_it() {
+    // A drawn text is a whole fixed string, a wrapped line or a coloured run
+    // of one, or the served number and its unit.
     let lista = textos::todos();
-    let mut cadenas: Vec<String> = Vec::new();
+    let es_numero = |s: &str| s.chars().all(|c| c.is_ascii_digit() || c == '\u{202F}');
     for g in GRUPOS {
-        cadenas.push(textos::nombre(g).to_owned());
-        match textos::tarjeta(g) {
-            Tarjeta::Color {
-                donde,
-                momento,
-                nota,
-                ..
-            } => {
-                cadenas.push(donde.to_owned());
-                cadenas.push(momento.to_owned());
-                cadenas.push(nota.iter().map(|(s, _)| *s).collect());
+        for k in [0.0, 0.5, 1.0] {
+            for t in textos_de(&tarjeta::piezas(&abierta(g, 100.0, k), T)) {
+                let s = t.texto.trim();
+                assert!(
+                    es_numero(s) || s == "N·m" || lista.iter().any(|l| l.contains(s)),
+                    "{g:?} k = {k}: «{s}» is not from textos::todos()"
+                );
             }
-            Tarjeta::SinColor(s) => cadenas.push(s.to_owned()),
         }
-    }
-    for at in [
-        None,
-        Some(Posicion::Parallel),
-        Some(Posicion::Upright),
-        Some(Posicion::Partial),
-    ] {
-        cadenas.push(textos::postura(at));
-    }
-    for s in cadenas {
-        assert!(lista.contains(&s), "«{s}» is missing from textos::todos()");
     }
 }
 
@@ -894,4 +880,98 @@ fn a_degenerate_stroke_draws_without_panicking() {
     ] {
         assert_eq!(dibujar(&[p]).len(), 1);
     }
+}
+
+// ------------------------------------------------- beyond the squat's own --
+
+/// The standard squat at 100 kg with its served range changed by `cambio`,
+/// in the app's `Musculo` at depth `k`, `g`'s card open.
+fn mutada(grupo: Grupo, k: f64, cambio: impl FnOnce(&mut serde_json::Value)) -> Estado {
+    let (descripcion, rango_core) = comun::sentadilla(100.0, &[]);
+    let mut rango: serde_json::Value =
+        serde_json::from_str(&comun::a_json(&rango_core)).expect("the core's JSON");
+    cambio(&mut rango);
+    let respuesta = Respuesta::de_json(&comun::a_json(&descripcion), &rango.to_string())
+        .expect("the changed squat still parses");
+    let abierto = Estado::nuevo("back_squat", 100.0, Modo::App)
+        .expect("the squat opens")
+        .0;
+    let e = servir(&abierto, respuesta, 0.0);
+    let e = hacer(&e, Accion::Capa(Capa::Musculo), 0.0);
+    let e = hacer(&e, Accion::Profundidad(k), 0.0);
+    hacer(&e, Accion::Elegir(Some(grupo)), 0.0)
+}
+
+/// Every frame's `joint` moment set to `nm`, resisted by its extensors.
+fn fijar(rango: &mut serde_json::Value, joint: &str, resisting: &str, nm: f64) {
+    for cuadro in rango["frames"].as_array_mut().expect("frames") {
+        for m in cuadro["moments"].as_array_mut().expect("moments") {
+            if m["joint"] == joint {
+                m["moment"] = nm.into();
+                m["resisting"] = resisting.into();
+            }
+        }
+    }
+}
+
+#[test]
+fn a_four_digit_number_moves_the_qualifier_to_its_own_line_within_the_margins() {
+    // A heavy lifter's own body may pass 1 000 N·m (AC16 shows the real
+    // number); Mono's digits are all one width, so 8 888 is the widest.
+    for (g, joint, resisting) in [
+        (Grupo::Cuadriceps, "knee", "knee_extensors"),
+        (Grupo::Gluteo, "hip", "hip_extensors"),
+    ] {
+        let e = mutada(g, 0.5, |r| fijar(r, joint, resisting, 8888.0));
+        assert_eq!(
+            postura(&e),
+            Some(Posicion::Partial),
+            "premise: the longest qualifier"
+        );
+        let ps = tarjeta::piezas(&e, T);
+        let numero = el(&ps, Cara::Mono, 40.0);
+        assert_eq!(numero.texto, "8\u{202F}888");
+        let q = textos_de(&ps)
+            .into_iter()
+            .find(|t| t.texto == textos::postura(Some(Posicion::Partial)))
+            .expect("the qualifier");
+        assert!(casi(q.x, tam_px(MARGEN_PT)), "{g:?}: at the left margin");
+        assert!(
+            casi(q.y - numero.y, tam_px(LINEA_PT)),
+            "{g:?}: one line under the number"
+        );
+        for t in textos_de(&ps) {
+            assert!(
+                derecha_de(&t) <= LIENZO_APP.0 - tam_px(MARGEN_PT) + 1e-6,
+                "{g:?}: «{}» past the right margin",
+                t.texto
+            );
+            // Under the standard body the text ends above 810 pt; here the
+            // glúteo's note may reach into the foot's margin, on the canvas.
+            assert!(
+                t.y + tam_px(0.25 * t.pt) <= LIENZO_APP.1,
+                "{g:?}: «{}» off the canvas",
+                t.texto
+            );
+        }
+    }
+}
+
+#[test]
+fn a_coloured_group_whose_joint_is_not_served_draws_no_card() {
+    let e = mutada(Grupo::Cuadriceps, 1.0, |r| {
+        for cuadro in r["frames"].as_array_mut().expect("frames") {
+            cuadro["moments"]
+                .as_array_mut()
+                .expect("moments")
+                .retain(|m| m["joint"] != "knee");
+        }
+    });
+    assert_eq!(e.tarjeta, Some(Grupo::Cuadriceps), "premise: open");
+    assert!(tarjeta::piezas(&e, T).is_empty());
+    let gluteo = hacer(&e, Accion::Elegir(Some(Grupo::Gluteo)), 0.0);
+    assert!(
+        !tarjeta::piezas(&gluteo, T).is_empty(),
+        "the hip is still served"
+    );
 }

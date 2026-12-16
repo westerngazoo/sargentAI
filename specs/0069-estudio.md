@@ -250,7 +250,8 @@ thigh, shank and trunk each ±20 %, and heights 1.40 m and 2.10 m. *Accepted by 
 
 Each served `JointMoment` has a resisting group, from its sign. `grupos.rs`
 maps a resisting group to at most one `motoreel-humano` `Grupo`, and lists
-the groups that stay uncoloured with their card text. v1's table:
+the groups that stay uncoloured with why; the card's text is
+`textos::tarjeta`'s (§2.11b). v1's table:
 
 | Served resisting group | Coloured group | Uncoloured, with the card's reason |
 |---|---|---|
@@ -551,7 +552,8 @@ the close button's cross.
   foot so only those show); 34 pt side margins. The handle, 40 × 4 pt at
   588 pt, is `monito-gris` half over the sheet (a mix, as the scale's steps
   are). The close button, 44 pt round in `monito-marino` with a 2 pt cross
-  in `bone`, sits at the right margin in the 600–644 pt header.
+  in `bone`, sits at the right margin in the 600–644 pt header; the cross's
+  ends are square, not the mockup's round caps.
 - **The text, top down:** the title, the group's name in Saira Condensed
   800, 32 pt, `bone`; «dónde», Saira 16 pt, `monito-gris`; the joint,
   «MOMENTO EN LAS DOS RODILLAS», Mono 16 pt, `bone`; the number, Mono 40 pt,
@@ -559,8 +561,11 @@ the close button's cross.
   note, Saira 16 pt in `monito-gris` with its key phrase in `bone`. The
   number's line keeps the mockup's 8 pt gaps, but 4 pt after the unit: the
   mockup sets the unit at −0.06 em, which `letras` does not, so the
-  qualifier starts where the mockup's does and fits after the unit at every
-  load up to the screen's 200 kg. Read
+  qualifier starts where the mockup's does. It fits after the unit for any
+  three-digit number (the standard body up to the screen's 200 kg); after
+  a four-digit one (a heavy lifter's own body, AC16's real number) it takes
+  its own line, and the glúteo's note may then end in the last 34 pt, still
+  on the canvas. Read
   text is 16 pt with 20.8 pt lines, wrapped greedily at the margins on
   spaces only, so a number never leaves its unit (U+202F). The mockup's
   700 and 500 weights are drawn in Mono 500 and Saira 400, as on the board.
@@ -570,15 +575,21 @@ the close button's cross.
   `partial` «en esta postura», each followed by «· calculado»; a frame
   without it says «calculado».
 - **The texts** are `fisico`'s (rotorf-sico `fbf/docs/estudio/README.md`),
-  in `textos.rs`, an exhaustive `match` over the figure's twelve groups.
-  A group is coloured exactly when §2.7's table colours it. The squat's
+  in `textos::tarjeta`, an exhaustive `match` over the figure's twelve
+  groups; `grupos.rs` keeps the colour table, and a test holds the two to
+  colour exactly the same groups. The squat's
   corrections, found while outlining (owner, 2026-12-16): the calf says
   «Sin color por ahora: el tobillo sí se calcula, pero el gemelo también
   cruza la rodilla.» (the ankle is served); the upper body says «Sin color:
   la sentadilla no calcula hombro ni codo.» (the lumbar is served). The
   abdomen, which the README does not name, says «Sin color: el modelo no
-  reparte el momento lumbar entre músculos.» The cuádriceps omits the
-  rectus femoris line (§2.7) until `fisico` confirms it.
+  reparte el momento lumbar entre músculos.», and the pectoral, trapecio
+  and antebrazo take the upper body's sentence; both wait for `fisico`'s
+  OK. The squat-specific sentences («la sentadilla», «el tobillo sí se
+  calcula») are revisited when another exercise is drawn. The cuádriceps
+  omits the rectus femoris line (§2.7) until `fisico` confirms it.
+- **The preview** picks the card with a `<select>` (twelve groups and
+  «cerrada»), enabled in `Musculo` only, until touch (69-g2).
 - **No card** with the card closed, outside `Musculo`, in a reel, without a
   drawn frame or a scale (no board), or for a coloured group whose joint the
   frame does not serve.
@@ -883,7 +894,8 @@ Each slice is one PR of 100–400 lines, tests first.
   `Accion::Elegir`, `tarjeta.rs` (§2.4, §2.11b), and a card picker in the
   web preview; wired to touch in 69-g2. *Tests:* every group has its card,
   coloured exactly as §2.7 colours it (AC14); the number equals its board
-  row at every frame and load, its qualifier follows the frame's posture;
+  row at five depths and four loads, its qualifier follows the frame's
+  posture, and a four-digit number keeps the qualifier in the margins;
   no clinical word (AC20); every piece within the sheet and its margins at
   every load; the card only in `Musculo`, never in a reel; a layer change
   closes it.
@@ -966,7 +978,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-09 | 69-g1: the reverse changes animate too; a change to or from `RayosX` is the sweep alone; the blink check is on the painted image; the camera holds 0.25 s. | Owner, 2026-12-09, accepting the 69-g1 outline's recommendations. motoreel exposes no part ids in its output; the hold comes from motoreel-humano's own schedule. |
 | 2026-12-10 | 69-f3: the pill moves to the app bar under the title; the figure takes the whole scene band; its scale is fitted to each body, computed once per answer from the body alone, fixed across load, depth and turn. A future VS needs one shared scale for both figures. | Owner, 2026-12-10, accepting the 69-f3 outline's recommendations (a, a). Measured: the bar sets the width, the scene band the height, and the pill sat on the floor line, so any real gain needs the pill out of the scene. |
 | 2026-12-10 | 69-p2: the preview's panel wears the brand's roles with the crate's own faces (Saira 400, Saira Condensed 800), no new font file; the copies are committed in `vista-previa/fuentes/` and tested byte-identical to `assets/fonts/`; the panel keeps 260 px and only its buttons' size changes. | Owner, 2026-12-10, accepting the 69-p2 outline's recommendations (Q1 a, Q2 a). |
-| 2026-12-16 | 69-f2b splits into 69-f2b1 (the card) and 69-f2b2 (the «Cómo se calcula» sheet). The card opens through `Accion::Elegir(Option<Grupo>)` on `Estado::tarjeta`, only in the app's `Musculo`; the preview picks it before touch exists; 69-g2 maps a touch to the same action. The calf's and the upper body's card texts are corrected to what the squat serves. OpenStax 11.6 is quoted for `fisico` on the rectus femoris. | Owner, 2026-12-16: «Q1 a, split en dos, lee OpenStax para el recto femoral». One piece was about 1,000 lines; the card's texts are `fisico`'s and can go first, the sheet's sentences wait for their OK. |
+| 2026-12-16 | 69-f2b splits into 69-f2b1 (the card) and 69-f2b2 (the «Cómo se calcula» sheet). The card opens through `Accion::Elegir(Option<Grupo>)` on `Estado::tarjeta`, only in the app's `Musculo`; the preview picks it before touch exists; 69-g2 maps a touch to the same action. The calf's and the upper body's card texts are corrected to what the squat serves. OpenStax 11.6 is quoted for `fisico` on the rectus femoris. Built with it, for the owner's review in the PR: the preview's `<select>` (not twelve buttons); 4 pt after the unit (the mockup's letter spacing); the qualifier on its own line after a four-digit number; the upper body's sentence for the pectoral, trapecio and antebrazo and a new abdomen sentence, both pending `fisico`. | Owner, 2026-12-16: «Q1 a, split en dos, lee OpenStax para el recto femoral». One piece was about 1,000 lines; the card's texts are `fisico`'s and can go first, the sheet's sentences wait for their OK. |
 
 ## Changelog
 

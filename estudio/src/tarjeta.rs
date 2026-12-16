@@ -9,7 +9,7 @@ use motoreel::Align;
 use crate::escala;
 use crate::estado::{Capa, Estado, Modo};
 use crate::letras::{ancho, Cara};
-use crate::reparto::{tam_px, y_px, ESCALA, LECTURA_PT, LIENZO_APP};
+use crate::reparto::{tam_px, y_px, BOTON_PT, ESCALA, LECTURA_PT, LIENZO_APP};
 use crate::respuesta::{Fotograma, Supuesto};
 use crate::tablero::{derecha, izquierda, linea, magnitud, Pieza};
 use crate::textos::{self, Tarjeta};
@@ -26,9 +26,9 @@ const ASA_PT: (f64, f64, f64) = (588.0, 40.0, 4.0);
 const CABECERA_PT: (f64, f64) = (600.0, 644.0);
 /// The title's size and baseline, pt: its capitals centred in the header.
 const TITULO_PT: (f64, f64) = (32.0, 633.0);
-/// The close button's side, pt; the cross's half-size and stroke, pt (the
-/// mockup's 20 pt icon, a 12/24 cross).
-const BOTON_PT: f64 = 44.0;
+/// The cross's half-size and stroke, pt (the mockup's 20 pt icon, a 12/24
+/// cross); the button is `reparto::BOTON_PT` round. Its ends are square, not
+/// the mockup's round caps (1 pt per end).
 const CRUZ_PT: (f64, f64) = (5.0, 2.0);
 /// Where the text starts under the header, pt.
 const CUERPO_PT: f64 = 646.0;
@@ -40,7 +40,8 @@ const MOMENTO_PT: (f64, f64, f64) = (2.0, 21.0, 16.5);
 const DATO_PT: (f64, f64, f64, f64) = (4.0, 40.0, 34.0, 6.0);
 /// The number's and the unit's sizes, and the gap after each, pt: the
 /// mockup's 8 pt, less after the unit the 4 pt its −0.06 em letter spacing
-/// takes back (`letras` sets no letter spacing).
+/// takes back (3 × 0.06 × 22 pt ≈ 4; `letras` sets no letter spacing), so
+/// the qualifier starts where the mockup's does.
 const CIFRA_PT: (f64, f64, [f64; 2]) = (40.0, 22.0, [8.0, 4.0]);
 
 /// The open card for `estado` at `t`, top down. None when the card is
@@ -184,13 +185,20 @@ fn coloreada(
         ));
         x += ancho(texto, Cara::Mono, pt) * ESCALA + tam_px(despues);
     }
-    // It fits after the unit at every load the screen offers (the tests
-    // sweep up to its 200 kg limit).
+    // The qualifier follows the unit when it fits; after a four-digit
+    // number («en esta postura» after «1 000», a heavy body's own
+    // measurements) it takes the next line.
+    let (q_x, q_y) = if x + ancho(&postura, Cara::Saira, LECTURA_PT) * ESCALA <= derecha() {
+        (x, y + base)
+    } else {
+        y += LINEA_PT.0;
+        (izquierda(), y + base)
+    };
     ps.push(linea(
         postura,
         (Cara::Saira, LECTURA_PT),
-        x,
-        y + base,
+        q_x,
+        q_y,
         Align::Left,
         tokens::GRIS,
     ));
@@ -253,7 +261,7 @@ fn parrafo(runs: &[(&str, bool)], arriba: f64) -> (Vec<Pieza>, f64) {
             x += medida(s);
         }
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_precision_loss)] // as above
     let fin = arriba + lineas.len() as f64 * alto;
     (ps, fin)
 }

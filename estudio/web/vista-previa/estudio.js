@@ -107,7 +107,9 @@ function marcar(boton) {
 // change closes it: the picker follows, until touch picks a muscle (69-g2).
 for (const boton of document.querySelectorAll('[data-capa]')) {
   boton.addEventListener('click', () => {
-    if (enviar({ Capa: boton.dataset.capa })) {
+    // The same layer again changes nothing, and keeps the card.
+    const cambia = boton.getAttribute('aria-pressed') !== 'true';
+    if (enviar({ Capa: boton.dataset.capa }) && cambia) {
       marcar(boton);
       tarjeta.disabled = boton.dataset.capa !== 'Musculo';
       tarjeta.value = '';
