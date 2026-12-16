@@ -266,6 +266,28 @@ fn a_session_opens_and_closes_a_card_through_elegir() {
 }
 
 #[test]
+fn hoja_reads_its_bool() {
+    assert_eq!(leida(r#"{"Hoja": true}"#), Accion::Hoja(true));
+    assert_eq!(leida(r#"{"Hoja": false}"#), Accion::Hoja(false));
+}
+
+#[test]
+fn hoja_without_a_bool_is_a_json_error() {
+    for j in [
+        r#"{"Hoja": "si"}"#,
+        r#"{"Hoja": 1}"#,
+        r#"{"Hoja": null}"#,
+        r#""Hoja""#,
+    ] {
+        assert!(
+            matches!(accion(j), Err(ErrorPuente::Json(_))),
+            "{j}: {:?}",
+            accion(j)
+        );
+    }
+}
+
+#[test]
 fn malformed_json_is_a_json_error() {
     for j in ["", "{", r#"{"Girar": }"#, "Girar", r#"{"Girar": 1"#, "nada"] {
         assert!(
