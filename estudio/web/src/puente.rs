@@ -197,6 +197,9 @@ enum AccionJson {
     Capa(CapaJson),
     Elegir(Option<GrupoJson>),
     Hoja(bool),
+    /// serde also reads the positional `[x, y]` form of this struct
+    /// variant. That is harmless: both are typed `f64`, and `aplicar`
+    /// refuses a non-finite point.
     Tocar {
         x_px: f64,
         y_px: f64,

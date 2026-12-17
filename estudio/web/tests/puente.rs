@@ -313,7 +313,7 @@ fn a_session_taps_a_row_open() {
     let mut s = servida_sesion();
     hacer(&mut s, r#"{"Capa": "Musculo"}"#, 0.0);
     // The hip's row: 466–504 pt.
-    let y = (485.0 - 44.0) * 2.769;
+    let y = estudio::reparto::y_px(485.0);
     let tap = format!(r#"{{"Tocar": {{"x_px": 540, "y_px": {y}}}}}"#);
     assert_eq!(hacer(&mut s, &tap, 0.0), json!([]));
     assert_eq!(s.estado().tarjeta, Some(Grupo::Gluteo));

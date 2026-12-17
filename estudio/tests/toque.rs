@@ -26,7 +26,9 @@ use std::collections::BTreeMap;
 use estudio::reparto::{tam_px, y_px, BOTON_PT, FIGURA_X, FIGURA_Y, LIENZO_APP};
 use estudio::tablero::{self, Pieza};
 use estudio::toque::{self, Blanco};
-use estudio::{aplicar, cuadro, textos, Accion, Capa, ErrorAccion, Estado, Grupo, Modo};
+use estudio::{
+    aplicar, cuadro, textos, transicion, Accion, Capa, ErrorAccion, Estado, Grupo, Modo,
+};
 use motoreel::Prim2;
 
 use servido::{abrir, completa, hacer, servir};
@@ -133,9 +135,11 @@ fn caminos(ps: &[Prim2]) -> Vec<&[motoreel::Subpath<motoreel::Pt2>]> {
 
 #[test]
 fn the_map_s_surfaces_are_the_drawn_figure_s_paths_in_order() {
-    for (grados, k) in [(180.0, 0.0), (0.0, 0.0), (125.0, 1.0)] {
+    // An orbit, every 30°, at three depths: a motoreel bump that breaks the
+    // passes' alignment shows here.
+    for (grados, k) in (0..12).flat_map(|i| [0.0, 0.5, 1.0].map(|k| (f64::from(i) * 30.0, k))) {
         let e = musculo(grados, k);
-        let mapa = toque::mapa(&e, T).expect("a map");
+        let mapa = toque::mapa(&e, T).expect("a map at every angle and depth");
         let dibujado = cuadro(&e, T);
         let dibujados = caminos(&dibujado);
         let superficies: Vec<&[motoreel::Subpath<motoreel::Pt2>]> = mapa
@@ -193,6 +197,38 @@ fn from_the_front_the_chest_abdomen_and_quadriceps_are_picked_top_down() {
     assert!(n("Cuadriceps") >= 2 * n("Isquiotibiales"));
     assert!(n("Pectoral") >= 2 * n("Dorsal"));
     assert!(n("Cuadriceps") >= 2 * n("Gluteo"));
+}
+
+/// Whether a drawn fill carries the load's warm ramp rather than the
+/// neutral muscle: the frame's own colouring, which the map never reads.
+fn calido(p: &Prim2) -> bool {
+    match p {
+        Prim2::Path { style, .. } => match style.fill.as_ref().map(|f| &f.paint) {
+            Some(motoreel::Paint::Flat(c)) => i32::from(c.r) - i32::from(c.g) > 40,
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+#[test]
+fn the_map_labels_exactly_the_surfaces_the_frame_colours_by_load() {
+    // An oracle the map does not derive from itself: in the squat's muscle
+    // frame only the scale's groups (glúteo, cuádriceps) are drawn in the
+    // load's ramp, every other surface neutral.
+    for grados in [0.0, 125.0, 180.0] {
+        let e = musculo(grados, 0.0);
+        let mapa = toque::mapa(&e, T).expect("a map");
+        let dibujado = cuadro(&e, T);
+        let figura = dibujado.iter().filter(|p| matches!(p, Prim2::Path { .. }));
+        let mut vistos = 0;
+        for (s, p) in mapa.superficies().iter().zip(figura) {
+            let escala = matches!(s.grupo, Some(Grupo::Gluteo | Grupo::Cuadriceps));
+            assert_eq!(calido(p), escala, "{grados}°: {:?}", s.grupo);
+            vistos += usize::from(escala);
+        }
+        assert!(vistos > 0, "{grados}°: the scale's groups are on screen");
+    }
 }
 
 #[test]
@@ -308,6 +344,44 @@ fn a_tap_on_the_figure_does_nothing_on_the_skin_or_the_x_ray() {
         assert_eq!(toque::blanco(&e, T, x, y), Blanco::Nada, "{capa:?}");
         assert_eq!(tocar(&e, x, y), e, "{capa:?}");
     }
+}
+
+#[test]
+fn a_tap_during_the_x_ray_sweep_hits_no_figure() {
+    let r = regiones(&musculo(180.0, 0.0));
+    let (x, y) = dentro(&r["Gluteo"]);
+    let rayos = estado_en(180.0, 0.0, Capa::RayosX, Modo::App);
+    let e = hacer(&rayos, Accion::Capa(Capa::Musculo), T);
+    let durante = T + transicion::BARRIDO_S / 2.0;
+    assert_eq!(toque::blanco(&e, durante, x, y), Blanco::Nada);
+    assert!(toque::mapa(&e, durante).is_none());
+}
+
+#[test]
+fn a_tap_while_the_skin_opens_lands_on_the_skin() {
+    let r = regiones(&musculo(180.0, 0.0));
+    let (x, y) = dentro(&r["Gluteo"]);
+    let piel = estado_en(180.0, 0.0, Capa::Piel, Modo::App);
+    let e = hacer(&piel, Accion::Capa(Capa::Musculo), T);
+    // Just after the change the skin still covers the hips.
+    assert_eq!(toque::blanco(&e, T + 0.01, x, y), Blanco::Nada);
+    // Once it has opened the same point is the glúteo.
+    assert_eq!(
+        toque::blanco(&e, T + 5.0, x, y),
+        Blanco::Grupo(Grupo::Gluteo)
+    );
+}
+
+#[test]
+fn a_row_on_the_skin_opens_no_card() {
+    let e = estado_en(125.0, 0.0, Capa::Piel, Modo::App);
+    assert_eq!(tocar(&e, 540.0, y_px(485.0)).tarjeta, None);
+}
+
+#[test]
+fn a_legend_tap_in_a_reel_opens_no_sheet() {
+    let e = estado_en(125.0, 0.0, Capa::Musculo, Modo::Reel);
+    assert!(!tocar(&e, 540.0, y_px(561.5)).hoja);
 }
 
 #[test]

@@ -10,7 +10,8 @@ use motoreel_humano::Grupo;
 use crate::colocacion::colocacion;
 use crate::estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 use crate::respuesta::Respuesta;
-use crate::{camara, limites, tempo, toque};
+use crate::toque::{self, Blanco};
+use crate::{camara, limites, tempo};
 
 /// What the lifter, the host or a reel script does.
 #[derive(Clone, Debug, PartialEq)]
@@ -156,7 +157,8 @@ pub fn aplicar(
             if !(x_px.is_finite() && y_px.is_finite()) {
                 return Err(ErrorAccion::Toque(x_px, y_px));
             }
-            if let Some(a) = toque::blanco(estado, ahora, x_px, y_px).accion() {
+            // One level deep: `accion_de` never returns `Tocar`.
+            if let Some(a) = accion_de(toque::blanco(estado, ahora, x_px, y_px)) {
                 return aplicar(estado, a, ahora);
             }
         }
@@ -327,5 +329,19 @@ fn carga_valida(ejercicio: &str, kg: f64) -> Result<f64, ErrorAccion> {
         Ok(kg)
     } else {
         Err(ErrorAccion::Carga(kg))
+    }
+}
+
+/// The action a tap's hit has (§2.4); `None` where the tap is taken and
+/// nothing changes. Never [`Accion::Tocar`], so a tap applies at most one
+/// further action. Which actions change the state is theirs to rule (a card
+/// opens only in the app's `Musculo`).
+fn accion_de(b: Blanco) -> Option<Accion> {
+    match b {
+        Blanco::CerrarHoja => Some(Accion::Hoja(false)),
+        Blanco::EnHoja | Blanco::EnTarjeta => None,
+        Blanco::CerrarTarjeta | Blanco::Nada => Some(Accion::Elegir(None)),
+        Blanco::Fila(g) | Blanco::Grupo(g) => Some(Accion::Elegir(Some(g))),
+        Blanco::Leyenda => Some(Accion::Hoja(true)),
     }
 }

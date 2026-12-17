@@ -146,17 +146,19 @@ document.getElementById('vista-inicial').addEventListener('click', () => enviar(
 // since the last one. A release before that is a tap, at canvas px.
 const UMBRAL = 6;
 let inicioX = null;
+let inicioY = null;
 let ultimoX = null;
 let arrastra = false;
 lienzo.addEventListener('pointerdown', (e) => {
   inicioX = e.clientX;
+  inicioY = e.clientY;
   ultimoX = e.clientX;
   arrastra = false;
   lienzo.setPointerCapture(e.pointerId);
 });
 lienzo.addEventListener('pointermove', (e) => {
   if (ultimoX === null) return;
-  if (!arrastra && Math.abs(e.clientX - inicioX) < UMBRAL) return;
+  if (!arrastra && Math.hypot(e.clientX - inicioX, e.clientY - inicioY) < UMBRAL) return;
   arrastra = true;
   const dx = e.clientX - ultimoX;
   ultimoX = e.clientX;

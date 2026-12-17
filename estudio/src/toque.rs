@@ -7,14 +7,22 @@
 //! (`pasada`), three groups lit per pass, four passes for the twelve. The
 //! geometry is the frame's, so the passes' surfaces line up one to one with
 //! the drawn figure's.
+//!
+//! **Why the passes line up, and what re-checks it.** At motoreel rev
+//! `0dfc89c`, `Faceted` emits one path per shown (non-`Inner`) surface in
+//! depth order. Its bands come from `lambert` alone, never from the colour,
+//! and a fade's opacity lives in the fill's alpha. So changing only the
+//! materials' colours changes no path. A motoreel bump must keep that:
+//! `the_map_s_surfaces_are_the_drawn_figure_s_paths_in_order` checks it
+//! over an orbit. Were the passes ever to differ, `mapa` gives `None` and
+//! the tap picks no group: never a wrong one.
 
 use motoreel::{Layer, Paint, Prim2, Pt2, Rgb, Seg, Subpath};
 use motoreel_humano::{Carne, Grupo, Ropa};
 
-use crate::accion::Accion;
 use crate::estado::{Capa, Estado, Modo};
 use crate::montaje::uno;
-use crate::reparto::{self, tam_px, y_px, Franja, BOTON_PT};
+use crate::reparto::{self, tam_px, y_px as pt_a_px, Franja, BOTON_PT};
 use crate::tablero::derecha;
 use crate::{escena, grupos, hoja, tablero, tarjeta, tempo};
 
@@ -39,33 +47,17 @@ pub enum Blanco {
     Nada,
 }
 
-impl Blanco {
-    /// The action this hit has; `None` where the tap is taken and nothing
-    /// changes. Which actions change the state is theirs to rule (a card
-    /// opens only in the app's `Musculo`).
-    #[must_use]
-    pub fn accion(self) -> Option<Accion> {
-        match self {
-            Blanco::CerrarHoja => Some(Accion::Hoja(false)),
-            Blanco::EnHoja | Blanco::EnTarjeta => None,
-            Blanco::CerrarTarjeta | Blanco::Nada => Some(Accion::Elegir(None)),
-            Blanco::Fila(g) | Blanco::Grupo(g) => Some(Accion::Elegir(Some(g))),
-            Blanco::Leyenda => Some(Accion::Hoja(true)),
-        }
-    }
-}
-
 /// What a tap at canvas px `(x_px, y_px)` hits in `estado`'s frame at `t`,
 /// top down: the open sheet, the open card, a served row, the legend, a
 /// muscle group (in the app's `Musculo` only), nothing. Total: a point off
 /// the canvas hits nothing; a figure that cannot be drawn has no group.
 #[must_use]
-pub fn blanco(estado: &Estado, t: f64, x_px: f64, y_px_: f64) -> Blanco {
-    let p = (x_px, y_px_);
+pub fn blanco(estado: &Estado, t: f64, x_px: f64, y_px: f64) -> Blanco {
+    let p = (x_px, y_px);
     if !hoja::piezas(estado).is_empty() {
         return if en_cruz(p, hoja::HOJA_PT) {
             Blanco::CerrarHoja
-        } else if y_px_ >= y_px(hoja::HOJA_PT) {
+        } else if y_px >= pt_a_px(hoja::HOJA_PT) {
             Blanco::EnHoja
         } else {
             Blanco::Nada
@@ -75,7 +67,7 @@ pub fn blanco(estado: &Estado, t: f64, x_px: f64, y_px_: f64) -> Blanco {
         if en_cruz(p, tarjeta::HOJA_PT) {
             return Blanco::CerrarTarjeta;
         }
-        if y_px_ >= y_px(tarjeta::HOJA_PT) {
+        if y_px >= pt_a_px(tarjeta::HOJA_PT) {
             return Blanco::EnTarjeta;
         }
     }
@@ -88,7 +80,7 @@ pub fn blanco(estado: &Estado, t: f64, x_px: f64, y_px_: f64) -> Blanco {
         }
     }
     mapa(estado, t)
-        .and_then(|m| m.grupo_en(x_px, y_px_))
+        .and_then(|m| m.grupo_en(x_px, y_px))
         .map_or(Blanco::Nada, Blanco::Grupo)
 }
 
@@ -372,7 +364,7 @@ fn en_cruz((x, y): (f64, f64), arriba_pt: f64) -> bool {
 /// Whether `p` is within the board's margins in `f`.
 fn en_franja((x, y): (f64, f64), f: Franja) -> bool {
     (tablero::izquierda()..=derecha()).contains(&x)
-        && (y_px(f.desde_pt)..=y_px(f.hasta_pt)).contains(&y)
+        && (pt_a_px(f.desde_pt)..=pt_a_px(f.hasta_pt)).contains(&y)
 }
 
 /// The group a served row at `p` names: its joint's coloured group (§2.7).
