@@ -278,6 +278,46 @@ fn a_session_opens_and_closes_the_sheet_through_hoja() {
 }
 
 #[test]
+fn tocar_reads_its_point() {
+    assert_eq!(
+        leida(r#"{"Tocar": {"x_px": 540.5, "y_px": 1200}}"#),
+        Accion::Tocar {
+            x_px: 540.5,
+            y_px: 1200.0
+        }
+    );
+}
+
+#[test]
+fn tocar_without_a_finite_point_is_a_json_error() {
+    for j in [
+        r#"{"Tocar": {"x_px": 540}}"#,
+        r#"{"Tocar": {"x_px": "540", "y_px": 10}}"#,
+        r#"{"Tocar": {"x_px": null, "y_px": 10}}"#,
+        r#"{"Tocar": {"x_px": 1e400, "y_px": 10}}"#,
+        r#"{"Tocar": [540, 10]}"#,
+        r#""Tocar""#,
+    ] {
+        assert!(
+            matches!(accion(j), Err(ErrorPuente::Json(_))),
+            "{j}: {:?}",
+            accion(j)
+        );
+    }
+}
+
+#[test]
+fn a_session_taps_a_row_open() {
+    let mut s = servida_sesion();
+    hacer(&mut s, r#"{"Capa": "Musculo"}"#, 0.0);
+    // The hip's row: 466–504 pt.
+    let y = (485.0 - 44.0) * 2.769;
+    let tap = format!(r#"{{"Tocar": {{"x_px": 540, "y_px": {y}}}}}"#);
+    assert_eq!(hacer(&mut s, &tap, 0.0), json!([]));
+    assert_eq!(s.estado().tarjeta, Some(Grupo::Gluteo));
+}
+
+#[test]
 fn hoja_reads_its_bool() {
     assert_eq!(leida(r#"{"Hoja": true}"#), Accion::Hoja(true));
     assert_eq!(leida(r#"{"Hoja": false}"#), Accion::Hoja(false));
