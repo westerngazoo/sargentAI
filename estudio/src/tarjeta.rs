@@ -16,7 +16,7 @@ use crate::textos::{self, Tarjeta};
 use crate::{tempo, tokens};
 
 /// The card's top, pt (the mockup's `.hoja`).
-const HOJA_PT: f64 = 578.0;
+pub(crate) const HOJA_PT: f64 = 578.0;
 /// A sheet's top corners, pt.
 const RADIO_PT: f64 = 22.0;
 /// The handle: its top below the sheet's, width and height, pt; it is
@@ -87,6 +87,16 @@ pub fn piezas(estado: &Estado, t: f64) -> Vec<Pieza> {
     ps
 }
 
+/// The close button's top-left corner, px, on a sheet whose top is
+/// `arriba_pt`; it is `reparto::BOTON_PT` square (round), at the right
+/// margin in the header band.
+pub(crate) fn boton_cerrar(arriba_pt: f64) -> (f64, f64) {
+    (
+        derecha() - tam_px(BOTON_PT),
+        y_px(arriba_pt + CABECERA_PT.0),
+    )
+}
+
 /// A sheet from `arriba_pt` to the canvas's foot, in the mockup's style: its
 /// background, handle, close button with the cross, and `titulo`. The card's
 /// and «Cómo se calcula»'s (`hoja`); their text starts at
@@ -96,7 +106,7 @@ pub(crate) fn lamina(arriba_pt: f64, titulo: &str) -> Vec<Pieza> {
     let arriba = y_px(arriba_pt);
     let (asa_y, asa_w, asa_h) = ASA_PT;
     let lado = tam_px(BOTON_PT);
-    let (bx, by) = (derecha() - lado, y_px(arriba_pt + CABECERA_PT.0));
+    let (bx, by) = boton_cerrar(arriba_pt);
     let (cx, cy) = (bx + lado / 2.0, by + lado / 2.0);
     let (media, trazo) = (tam_px(CRUZ_PT.0), tam_px(CRUZ_PT.1));
     let cruz = |dx: f64| Pieza::Trazo {

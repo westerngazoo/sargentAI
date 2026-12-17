@@ -11,7 +11,7 @@ use crate::tarjeta::{lamina, parrafo, CUERPO_PT};
 use crate::textos;
 
 /// The sheet's top, pt: under the app bar (`reparto::BARRA` ends at 131).
-const HOJA_PT: f64 = 134.0;
+pub(crate) const HOJA_PT: f64 = 134.0;
 /// The read text's line height, pt: 16 pt at 1.2, tighter than the card's
 /// 1.3, so the squat's text fits without scrolling.
 const INTERLINEA_PT: f64 = 19.2;

@@ -64,6 +64,18 @@ impl Estudio {
     pub fn profundidad(&self, t: f64) -> f64 {
         self.sesion.profundidad(t)
     }
+
+    /// The open card's group, by `Elegir`'s name; `undefined` with none.
+    #[must_use]
+    pub fn tarjeta(&self) -> Option<String> {
+        self.sesion.tarjeta()
+    }
+
+    /// Whether «Cómo se calcula» is open.
+    #[must_use]
+    pub fn hoja(&self) -> bool {
+        self.sesion.hoja()
+    }
 }
 
 /// `e` as a JavaScript `Error`.

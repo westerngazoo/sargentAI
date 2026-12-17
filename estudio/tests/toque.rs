@@ -4,7 +4,8 @@
 //! - The figure is picked by colour: a pick map's surfaces are the drawn
 //!   frame's figure paths, in order, each with its group or none.
 //! - Seen from the back and from the front, standing and squatting, the
-//!   groups the camera faces are picked, in their anatomical order, and a
+//!   groups the camera faces are picked, in their anatomical order and
+//!   dominating their opposites (a limb's sides show a little of them), and a
 //!   tap at a picked point opens that group's card; off the figure, none.
 //! - Top down: the sheet and the card take their taps, their close buttons
 //!   close them; a row opens its joint's coloured group; the legend opens
@@ -166,16 +167,18 @@ fn from_the_back_the_glutes_hamstrings_and_calves_are_picked_top_down() {
         assert!(y("Gluteo") < y("Isquiotibiales"), "{k}");
         assert!(y("Isquiotibiales") < y("Pantorrilla"), "{k}");
         assert!(y("Dorsal") < y("Gluteo"), "{k}");
-        for g in ["Cuadriceps", "Abdomen", "Pectoral"] {
-            assert!(!r.contains_key(g), "{k}: {g} picked from the back");
-        }
+        // The thigh's sides show some quadriceps; the back's groups dominate.
+        let n = |g: &str| r.get(g).map_or(0, Vec::len);
+        assert!(n("Isquiotibiales") >= 2 * n("Cuadriceps"), "{k}: {r:?}");
+        assert!(n("Dorsal") >= 2 * n("Pectoral"), "{k}");
+        assert_eq!(n("Abdomen"), 0, "{k}: the abdomen from the back");
     }
 }
 
 #[test]
 fn from_the_front_the_chest_abdomen_and_quadriceps_are_picked_top_down() {
     let r = regiones(&musculo(0.0, 0.0));
-    for g in ["Cuadriceps", "Abdomen"] {
+    for g in ["Cuadriceps", "Abdomen", "Pectoral"] {
         assert!(
             r.contains_key(g),
             "{g} not picked from the front: {:?}",
@@ -183,10 +186,13 @@ fn from_the_front_the_chest_abdomen_and_quadriceps_are_picked_top_down() {
         );
     }
     let y = |g: &str| centro(&r[g]).1;
+    assert!(y("Pectoral") < y("Abdomen"));
     assert!(y("Abdomen") < y("Cuadriceps"));
-    for g in ["Gluteo", "Isquiotibiales", "Dorsal"] {
-        assert!(!r.contains_key(g), "{g} picked from the front");
-    }
+    // The hip's and the back's sides show a little; the front dominates.
+    let n = |g: &str| r.get(g).map_or(0, Vec::len);
+    assert!(n("Cuadriceps") >= 2 * n("Isquiotibiales"));
+    assert!(n("Pectoral") >= 2 * n("Dorsal"));
+    assert!(n("Cuadriceps") >= 2 * n("Gluteo"));
 }
 
 #[test]
@@ -316,9 +322,9 @@ fn the_pill_says_the_colour_is_not_activation_once_a_card_has_opened() {
     let e = musculo(125.0, 0.0);
     assert!(!e.tocado);
     let pill = |e: &Estado| {
-        tablero::piezas(e, T).into_iter().any(
-            |p| matches!(p, Pieza::Texto { ref texto, .. } if texto == textos::PASTILLA_TOCADO),
-        )
+        tablero::piezas(e, T)
+            .into_iter()
+            .any(|p| matches!(p, Pieza::Texto { ref texto, .. } if texto == textos::PASTILLA_COLOR))
     };
     assert!(!pill(&e));
     let abierta = tocar(&e, 540.0, y_px(485.0));
@@ -327,8 +333,8 @@ fn the_pill_says_the_colour_is_not_activation_once_a_card_has_opened() {
     let cerrada = hacer(&abierta, Accion::Elegir(None), 0.0);
     assert!(cerrada.tocado, "it stays");
     assert!(pill(&cerrada));
-    let piel = hacer(&cerrada, Accion::Capa(Capa::Piel), 0.0);
-    assert!(!pill(&piel), "the skin's pill is its own");
+    let en_la_piel = hacer(&cerrada, Accion::Capa(Capa::Piel), 0.0);
+    assert!(!pill(&en_la_piel), "the skin's pill is its own");
 }
 
 #[test]

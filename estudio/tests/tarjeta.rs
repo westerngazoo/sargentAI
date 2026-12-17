@@ -831,6 +831,9 @@ fn no_card_when_closed_outside_the_muscle_layer_in_a_reel_or_before_an_answer() 
 fn cuadro_draws_the_card_last_over_the_board() {
     let cerrada = estado(Modo::App, 100.0, Capa::Musculo, 1.0);
     let abierta = hacer(&cerrada, Accion::Elegir(Some(Grupo::Cuadriceps)), 0.0);
+    // Opening a card changes the pill (69-g2a): compare with it changed.
+    let mut cerrada = cerrada;
+    cerrada.tocado = true;
     let mut esperado = cuadro(&cerrada, T);
     esperado.extend(dibujar(&tarjeta::piezas(&abierta, T)));
     assert_eq!(cuadro(&abierta, T), esperado);

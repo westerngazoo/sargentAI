@@ -47,6 +47,7 @@ pub fn accion(json: &str) -> Result<Accion, ErrorPuente> {
         AccionJson::Capa(c) => Accion::Capa(c.into()),
         AccionJson::Elegir(g) => Accion::Elegir(g.map(Into::into)),
         AccionJson::Hoja(abierta) => Accion::Hoja(abierta),
+        AccionJson::Tocar { x_px, y_px } => Accion::Tocar { x_px, y_px },
         AccionJson::Reproducir => Accion::Reproducir,
         AccionJson::Pausar => Accion::Pausar,
         AccionJson::Profundidad(k) => Accion::Profundidad(k),
@@ -166,6 +167,19 @@ impl Sesion {
         tempo::profundidad_en(&self.estado, t)
     }
 
+    /// The open card's group by the name `Elegir` takes (`"Gluteo"`), for
+    /// the page's picker after a tap; `None` with no card.
+    #[must_use]
+    pub fn tarjeta(&self) -> Option<String> {
+        self.estado.tarjeta.map(|g| format!("{g:?}"))
+    }
+
+    /// Whether «Cómo se calcula» is open, for the page's button after a tap.
+    #[must_use]
+    pub fn hoja(&self) -> bool {
+        self.estado.hoja
+    }
+
     /// The state, read-only.
     #[must_use]
     pub fn estado(&self) -> &Estado {
@@ -183,6 +197,10 @@ enum AccionJson {
     Capa(CapaJson),
     Elegir(Option<GrupoJson>),
     Hoja(bool),
+    Tocar {
+        x_px: f64,
+        y_px: f64,
+    },
     Reproducir,
     Pausar,
     Profundidad(f64),

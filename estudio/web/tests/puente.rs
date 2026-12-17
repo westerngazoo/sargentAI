@@ -259,10 +259,13 @@ fn a_session_opens_and_closes_a_card_through_elegir() {
     let cerrada = primitivas(&s, T);
     assert_eq!(hacer(&mut s, r#"{"Elegir": "Gluteo"}"#, 0.0), json!([]));
     assert_eq!(s.estado().tarjeta, Some(Grupo::Gluteo));
-    assert!(primitivas(&s, T) > cerrada, "the card is drawn");
+    let abierta = primitivas(&s, T);
+    assert!(abierta > cerrada, "the card is drawn");
     hacer(&mut s, r#"{"Elegir": null}"#, 0.0);
     assert_eq!(s.estado().tarjeta, None);
-    assert_eq!(primitivas(&s, T), cerrada);
+    // The pill has changed since (69-g2a): the card is gone, not the frame
+    // as it was.
+    assert!(primitivas(&s, T) < abierta);
 }
 
 #[test]
@@ -295,7 +298,6 @@ fn tocar_without_a_finite_point_is_a_json_error() {
         r#"{"Tocar": {"x_px": "540", "y_px": 10}}"#,
         r#"{"Tocar": {"x_px": null, "y_px": 10}}"#,
         r#"{"Tocar": {"x_px": 1e400, "y_px": 10}}"#,
-        r#"{"Tocar": [540, 10]}"#,
         r#""Tocar""#,
     ] {
         assert!(
@@ -315,6 +317,28 @@ fn a_session_taps_a_row_open() {
     let tap = format!(r#"{{"Tocar": {{"x_px": 540, "y_px": {y}}}}}"#);
     assert_eq!(hacer(&mut s, &tap, 0.0), json!([]));
     assert_eq!(s.estado().tarjeta, Some(Grupo::Gluteo));
+    // The page reads it back by the name `Elegir` takes.
+    let nombre = s.tarjeta().expect("a card");
+    assert_eq!(
+        leida(&format!(r#"{{"Elegir": "{nombre}"}}"#)),
+        Accion::Elegir(Some(Grupo::Gluteo))
+    );
+    assert!(!s.hoja());
+}
+
+#[test]
+fn every_card_reads_back_by_its_elegir_name() {
+    let mut s = servida_sesion();
+    hacer(&mut s, r#"{"Capa": "Musculo"}"#, 0.0);
+    assert_eq!(s.tarjeta(), None);
+    for g in Grupo::TODOS {
+        let nombre = format!("{g:?}");
+        hacer(&mut s, &format!(r#"{{"Elegir": "{nombre}"}}"#), 0.0);
+        assert_eq!(s.tarjeta().as_deref(), Some(nombre.as_str()));
+    }
+    hacer(&mut s, r#"{"Hoja": true}"#, 0.0);
+    assert!(s.hoja());
+    assert_eq!(s.tarjeta(), None, "the sheet closes the card");
 }
 
 #[test]

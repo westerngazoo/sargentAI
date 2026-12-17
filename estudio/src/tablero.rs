@@ -91,7 +91,7 @@ pub enum Pieza {
 }
 
 /// The board's rows: the leg joints, each in its band.
-const FILAS: [(Articulacion, Franja); 2] = [
+pub(crate) const FILAS: [(Articulacion, Franja); 2] = [
     (Articulacion::Hip, FILA_CADERA),
     (Articulacion::Knee, FILA_RODILLA),
 ];
@@ -160,7 +160,7 @@ pub fn piezas(estado: &Estado, t: f64) -> Vec<Pieza> {
         return Vec::new();
     };
     let mut ps = vec![encabezado(estado.capa)];
-    ps.extend(pastilla(estado.capa));
+    ps.extend(pastilla(estado.capa, estado.tocado));
     for (art, franja) in FILAS {
         if let Some(m) = cuadro.moments.iter().find(|m| m.joint == art) {
             ps.extend(fila(m, estado.capa, franja, escala_nm));
@@ -293,9 +293,11 @@ fn encabezado(capa: Capa) -> Pieza {
 }
 
 /// The help pill on its background: «arrastra para girar» without colour;
-/// in `Musculo` it says the colour is not activation, and stays (AC13).
-fn pastilla(capa: Capa) -> [Pieza; 2] {
+/// in `Musculo` it says the colour is not activation, and stays (AC13): with
+/// «toca un músculo» until a card has opened (`tocado`, §2.11a).
+fn pastilla(capa: Capa, tocado: bool) -> [Pieza; 2] {
     let s = match capa {
+        Capa::Musculo if tocado => textos::PASTILLA_COLOR,
         Capa::Musculo => textos::PASTILLA,
         Capa::Piel | Capa::RayosX => textos::ARRASTRA,
     };

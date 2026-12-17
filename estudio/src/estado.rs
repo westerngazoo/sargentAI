@@ -124,5 +124,8 @@ pub struct Estado {
     /// «Cómo se calcula» is open (§2.4, §2.11c). [`crate::aplicar`] keeps it
     /// `false` in a reel and never open with a card.
     pub hoja: bool,
+    /// A card has opened (§2.4): the muscle layer's pill says «el color no es
+    /// activación» from then on (§2.11a).
+    pub tocado: bool,
     pub(crate) ultima_ficha: u64,
 }
