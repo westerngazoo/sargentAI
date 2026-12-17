@@ -1,723 +1,790 @@
 # SPEC-0065 — Your squat against the model, from your own video
 
-- **Status:** Draft
+- **Status:** Draft (revision 2: the architect's review applied)
 - **Realizes:** R-0065
 - **Author:** Claude (main session), with the owner
 - **Created:** 2026-12-17
-- **Depends on:** SPEC-0045 (the squat model: `Posture`, `Body`, the kernel
-  moments, balance over the mid-foot), SPEC-0059 (`POST /biomech/squat/range`,
-  the `SquatCheck` widget, its readouts and caveats), SPEC-0066 (the
-  `Mechanics` shape with signed moments), ADR 0002 (the video stays on the
-  phone)
-- **Module(s):** `backend/crates/core/src/biomech/video/` (new: `marks.rs`,
-  `fit.rs`, `fill.rs`, `least.rs`), `backend/crates/api/src/biomech/`
-  (one new route), `mobile/lib/src/features/squat_video/` (new)
+- **Depends on:**
+  - SPEC-0045: the squat model (`Posture`, `Body`, balance over the
+    mid-foot);
+  - SPEC-0059: `POST /biomech/squat/range`, the `SquatCheck` widget, its
+    readouts, caveats and no-log test;
+  - SPEC-0066: signed moments; `Mechanics`;
+  - ADR 0001: garust is the kernel, and `kernel.rs` is its only importer;
+  - ADR 0002: the video stays on the phone.
+- **Module(s):**
+  - `backend/crates/core/src/biomech/kernel.rs`: forward kinematics by angle
+    and the camera map, both on garust;
+  - `squat.rs`: the bar's place on the trunk becomes a parameter;
+  - `analysis.rs`: `Position::Observed` and two assumptions;
+  - `backend/crates/core/src/biomech/video/` (new): `marks.rs`, `fit.rs`,
+    `fill.rs`, `least.rs`, `mod.rs`;
+  - `backend/crates/api/src/biomech/`: one route;
+  - `mobile/lib/src/features/squat_video/` (new).
 
 ## 1. Motivation
 
-R-0059 draws the squat the model computes from the lifter's measurements.
-R-0065 asks for the lifter's own squat:
+R-0059 draws the squat that the model computes from the lifter's
+measurements. R-0065 asks for the lifter's own squat:
 
-- On five key frames of their own side-view video, the lifter marks the
-  ankle, knee, hip, shoulder and bar.
+- The lifter marks ankle, knee, hip, shoulder and bar on five key frames of
+  their own side-view video.
 - The server fits those marks to the lifter's segments, fills the frames in
   between, and runs the R-0045 model on every frame.
-- It also finds, per joint, the least demand the same body, load and depth
+- It then finds, per joint, the least demand the same body, load and depth
   allow, and the change that gets there.
-
-Only the marked points travel; the video never leaves the phone (ADR 0002).
+- Only the marked points travel (ADR 0002).
 
 This spec also settles the two questions R-0065 carried here:
+
 - **OQ-5:** whether "the minimum" is well defined (§2.5).
-- **The 2026-11-13 decision:** whether AC5's fit estimates the camera angle
-  (§2.3.3).
+- **The 2026-11-13 note:** whether AC5's fit estimates the camera angle
+  (§2.3.4).
 
 ## 2. Design
 
 ### 2.1 What a side-view squat video shows
 
-A reference video the owner pointed to (a public YouTube short, back squat,
-side view; looked at only, never downloaded, nothing from it in the repo)
+The owner pointed to a public short of a back squat filmed from the side. It
+was looked at only, never downloaded, and nothing from it is in the repo. It
 shows the conditions this design must survive:
 
 - **The camera sits on the bar's axis.** The plate hides the head, the
-  shoulder and the bar's end. The plate's centre *is* the bar, so the bar is
+  shoulder and the bar's end. The plate's centre is the bar, so the bar is
   always markable. The shoulder often is not.
 - **The plate is a circle.** Its outline reads round only when the camera
-  looks along the bar, which makes it a direct check of the side view. It is
-  not a ruler: it sits far nearer the camera than the body (§2.3.1).
+  looks along the bar, so its aspect ratio checks the view. It is not a
+  ruler: it sits far nearer the camera than the body (§2.3.2).
 - **Hip, knee and ankle stay visible** through the whole rep.
+- **The rack's posts are vertical.** They give the image a direction for
+  gravity (§2.3.3).
 
-So the design treats a point as **markable or hidden**, never guessed (§2.2).
-It also takes the plate as an optional check of the view (§2.3.3).
-
-### 2.2 The marks (AC3, AC4) — `video/marks.rs`
+### 2.2 The marks (AC3, AC4): `video/marks.rs`
 
 ```rust
-/// A key frame of the rep, fixed (R-0065 OQ-1: five, in this order).
+/// A key frame of the rep, fixed (R-0065 OQ-1).
 pub enum KeyFrame { Top, HalfDown, Bottom, HalfUp, TopAgain }
 
-/// A point the lifter placed, in the frame's own pixels, origin top-left,
-/// +y down (the image's convention; the fit flips it).
+/// A point in the frame's own pixels: origin top-left, +y down.
 pub struct Pixel { pub x: f64, pub y: f64 }
 
-/// One marked key frame.
 pub struct MarkedFrame {
     pub key: KeyFrame,
-    /// Seconds from the start of the video.
-    pub t_s: f64,
+    pub t_s: f64,                    // seconds from the video's start
     pub ankle: Pixel,
     pub knee: Pixel,
     pub hip: Pixel,
-    /// `None`: hidden (behind the plate). Never guessed on the phone.
-    pub shoulder: Option<Pixel>,
-    pub bar: Pixel,
-    /// Optional: the plate's outline, as its horizontal and vertical extent
-    /// in pixels (§2.3.3). Marked on any one frame is enough.
-    pub plate: Option<PlateExtent>,
+    pub shoulder: Option<Pixel>,     // None: hidden, never guessed
+    pub bar: Pixel,                  // the plate's centre
 }
 
-pub struct PlateExtent { pub width_px: f64, pub height_px: f64 }
+/// Marked once per video, both optional.
+pub struct Plate { pub width_px: f64, pub height_px: f64 }
+pub struct Vertical { pub from: Pixel, pub to: Pixel }   // two taps on a rack post
 
-/// The five key frames plus the frame size. `Marks::new` is the one
-/// constructor and validates everything §2.4 calls a malformed marking.
-pub struct Marks { frames: [MarkedFrame; 5], width_px: u32, height_px: u32 }
+/// `Marks::new` is the one constructor: the §2.2 rules below.
+pub struct Marks {
+    frames: [MarkedFrame; 5],
+    plate: Option<Plate>,
+    vertical: Option<Vertical>,
+    width_px: u32,
+    height_px: u32,
+}
 ```
 
-**Validation in `Marks::new`.** These are type-level errors; the API answers
-them with `400 validation`, naming the field.
-- exactly five frames, one per `KeyFrame`, in order;
-- `t_s` finite and strictly increasing;
-- every pixel finite and inside the frame;
-- the frame size within `1..=8192` on each side.
+**`Marks::new` rejects** each of the following, and the API answers each
+with `400 validation` naming the field:
 
-**What the phone does.** It sends the frame size, never the frame. The
-shoulder is optional on every frame. Ankle, knee, hip and bar are required.
-On this video's evidence those four are always visible from the side; a frame
-where one is not is a frame the lifter re-picks.
+- not exactly five frames, one per `KeyFrame` in order;
+- `t_s` not finite, or not strictly increasing;
+- a pixel that is not finite or lies outside the frame;
+- a frame side outside `1..=8192`;
+- a `Vertical` shorter than 20 px;
+- a plate extent `≤ 0`.
 
-### 2.3 The fit (AC5, AC6) — `video/fit.rs`
+**Required points.** Ankle, knee, hip and bar are required on every frame;
+the shoulder is optional. A frame where one of the four required points
+cannot be seen is a frame the lifter picks again.
 
-#### 2.3.1 The model being fitted: the kernel's figure, through a garust camera
+### 2.3 The fit (AC5, AC6): `video/fit.rs` on `kernel.rs`
 
-The marks are fitted to **the same figure the moments are computed on**:
-SPEC-0066's squat tree on the garust kernel (`kernel.rs`, ADR 0001), with
-the lifter's own lengths from `Body` (measured, or from the table as in
-R-0059). There is no second, hand-written skeleton.
-- The joint coordinates are the tree's three angles per key frame: `α` (the
-  shank), `φ` (the femur) and `θ` (the trunk), in SPEC-0045 §2.6.6's
-  conventions.
-- Each segment's pose comes from garust's forward kinematics
-  (`Tree::fk`), as a PGA **motor**.
+#### 2.3.1 The figure: the kernel's, by angle
 
-**The camera is a garust motor plus a projection**, the convention
-`garust-anim`'s `Camera` already uses (`pose: Motor3`, `Projection`):
-- A **rotor** about the view axis: `ρ`, the phone's roll.
-- A **translator**: where the model's origin (the mid-foot at the floor)
-  lands in the image, `(x₀, y₀)`.
-- **The scale is fitted per video:** `s`, metres per pixel. A lifter filmed
-  from far away and one filmed up close give different `s`. Neither is
-  assumed.
+The marks are fitted to the figure the moments are computed on. There is no
+second skeleton. `kernel.rs` gains one function, because ADR 0001 keeps
+garust behind it:
 
-**Why one scale per video is exact, not an approximation.** The fitted
-points all lie in one plane, the lifter's sagittal plane. Under a pinhole
-camera (`x' = f·x/z`), a plane parallel to the image plane sits at one depth
-`z = Z`. Its image is therefore a **similarity**: a uniform scale `f/Z`, a
-rotation and a shift. `Projection::Orthographic { scale }` with `scale =
-f/Z` is that map exactly. Distance only changes the scale, and the scale is
-fitted.
+```rust
+/// The squat's four joint centres and its bar for these angles (SPEC-0045
+/// §2.6.6 conventions), through garust forward kinematics (`Tree::fk`,
+/// motors). Tested equal to `squat::pose` to 1e-12 m.
+pub(crate) fn squat_at(body: &Body, a: Angles, bar_on_trunk: f64) -> Posture;
+```
 
-Perspective enters only when the plane is **not** parallel to the image: a
-yaw or a pitch. The image is then a homography, not a similarity. §2.3.3
-checks for that case rather than fitting it.
+- `Angles` are `α` (shank), `φ` (femur) and `θ` (trunk), all from vertical,
+  forward positive.
+- `bar_on_trunk` is where the bar sits along the hip→shoulder line. Today
+  `squat.rs` fixes it at `HIGH_BAR = 0.95`. That constant becomes the default
+  of a parameter that `pose` and `balanced` take (a named change to
+  `squat.rs`). Every existing call passes `HIGH_BAR`, so their results are
+  unchanged and their tests are unchanged.
+- The lifter's value is fitted, shared by the five frames, with sign: a value
+  above 1 is past the shoulder.
 
-**Two depth offsets this has to respect:**
-- **The near leg.** The marked ankle, knee and hip are those of the leg
-  nearer the camera, about half a hip width (~0.1 m) off the mid-plane. At a
-  typical 3 m that is a ~3% larger scale than the mid-plane. The fit absorbs
-  it into `s`. It is stated as an assumption (`NearLegOnMidPlane`) and not
-  corrected.
-- **The plate is far off the plane.** It sits on the bar's sleeve, roughly
-  0.7–0.9 m from the mid-line, toward the camera. So it images **larger**
-  than the body, by `Z/(Z − d)`: about +30% at 3 m. **The plate therefore
-  cannot be a ruler for the body.** It is used only for its **aspect
-  ratio**, which no distance changes (§2.3.3). The bar mark itself is the
-  plate's centre. It is fitted as the projection of the bar's point on the
-  trunk line, shifted toward the camera by the same similarity, so it gets
-  its own scale factor `k_bar ≥ 1`, fitted once per video.
+**Origin.**
+- As in R-0045, the ankle is pinned a fixed fraction of the foot behind the
+  mid-foot (`ANKLE_BEHIND_MID_FOOT`), at the table's ankle height.
+- The heel and toe are not marked, so the foot is the model's foot (§2.7
+  caveat).
 
-**Unknowns.** **5 shared** (`s`, `x₀`, `y₀`, `ρ`, `k_bar`) **+ 1** (`b`,
-the bar's distance past the shoulder on the trunk line, shared by the five
-frames because the bar does not move on the back) **+ 3 per frame**: 21 in
-all. Observations: **8 or 10 per frame** (4 or 5 points × 2), so 40 to 50.
-The problem is overdetermined by at least 19.
+#### 2.3.2 The camera: a garust motor and a pinhole, per video
 
-**Origin.** The model places the ankle a fixed fraction of the foot behind
-the mid-foot (`ANKLE_BEHIND_MID_FOOT`, SPEC-0045 §2.6.1), at the table's
-ankle height. The fitted ankle is pinned there, the same in every frame, as
-in R-0045. The lifter's heel and toe are not marked, so the foot is the
-model's (§2.7).
+`kernel.rs` gains the image map too, on garust:
 
-#### 2.3.2 The method
+```rust
+/// Where a model point lands in the image: the body plane's similarity, a
+/// motor (a rotor `ρ` about the view axis, a translator to `(x₀, y₀)`) and a
+/// scale `1/s` pixels per metre; then, for points off that plane, the
+/// pinhole's push away from the principal point `c` by `k`.
+pub(crate) fn image_of(cam: &Camera, p: Point, k: f64) -> Pixel;
+```
 
-**Damped least squares**, the scheme garust's own IK uses (`Chain::ik_dls`,
-`λ²I` added to the normal matrix), run over all five frames and the shared
-camera at once. Moré 1978, *The Levenberg–Marquardt algorithm:
-implementation and theory*, covers the damping update.
-- `ik_dls` itself solves one chain to one target motor. This problem has
-  many point targets and a shared camera, so the loop is `fit.rs`'s. Each
-  residual still goes through garust: `Tree::fk`, then the camera motor,
-  then the projection.
-- **The residual** is each marked point's distance from the projected
-  figure's point, converted to metres in the body plane by `s`.
-- **The Jacobian** is taken by central finite differences, as `ik_dls` does
-  ("deliberately convention-proof", RFC-013 §3.3).
-  - garust-core also carries forward-mode dual numbers (`autodiff.rs`).
-  - If `Tree::fk` is generic over `Scalar` at the pinned rev, 65-a uses them
-    instead and checks them against the differences.
+**One scale per video, fitted.**
+- Whether the video was filmed near or far, `s` (metres per pixel) is that
+  video's own. No distance is assumed.
+- *Why it is exact:* under a pinhole (`x' = f·x/z`), a plane parallel to
+  the image sits at one depth `Z`. Its image is a similarity: the uniform
+  scale `f/Z`, a rotation and a shift. That is the motor plus `1/s` above.
+- The scale `1/s` is pixels per metre, the inverse of `s`.
+
+**Points off the plane.** A point at depth `Z − d`, nearer the camera,
+images at `c + k·(p − c)`, where:
+
+- `p` is where it would land on the plane;
+- `k = Z/(Z − d)`;
+- `c` is the principal point, taken as the frame's centre. On a phone it is
+  within a few pixels of that, and this is stated as the assumption
+  `PinholeCentred`, with no lens distortion.
+
+That gives three cases:
+
+- **The bar.** The plate's centre lies on the bar's axis, about 0.7–0.9 m
+  nearer than the mid-plane. It images at `c + k_bar·(p_bar − c)`.
+  - `k_bar` is fitted once per video, `≥ 1`; about 1.3 at 3 m.
+  - Its residual is divided by `k_bar`, so it counts in body-plane metres
+    like the others.
+- **The near side.** The marked hip and knee are about 0.09 m off the
+  mid-plane, the shoulder about 0.18 m. They are fitted as if on it, which
+  leaves an error of `(k − 1)·(p − c)`: 1–2 cm at 3 m.
+  - This is stated as the assumption `NearSideOnMidPlane`.
+  - It shows up in each frame's residual.
+- **The plate's size** is never used: it is about 30% larger than the body at
+  3 m.
+
+#### 2.3.3 Gravity: measured, never fitted
+
+**The roll `ρ` cannot be fitted.** The ankle is pinned in the model and no
+mark is on the floor. So turning the whole figure by `ε` about the ankle and
+the camera by `−ε` reproduces the same marks: the Jacobian loses a rank.
+Yet `ρ` decides where "down" is, and so the moments and the balance. Three
+degrees of roll would read as three degrees of trunk.
+
+So `ρ` comes from the marks or from a stated assumption:
+
+- **With `Vertical`** (two taps on a rack post, once per video), `ρ` is that
+  line's angle from the image's vertical. It is measured.
+- **Without it,** `ρ = 0`, stated as `CameraLevel` and shown as a caveat:
+  *Supusimos el teléfono derecho; marca un poste del rack para medirlo.*
+
+#### 2.3.4 The camera's yaw and pitch: checked, never fitted
+
+A plane that is not parallel to the image maps by a homography, not a
+similarity. That happens under yaw (the camera turned off the side) or pitch
+(the phone tilted up). Five frames identify either one only weakly, and that
+error trades against the marking error. A fitted number would look more
+certain than it is. So they are checked, and either check can refuse:
+
+1. **The plate, when marked.**
+   - Yaw shortens the plate's width and pitch shortens its height. Neither
+     depends on distance.
+   - `ratio = width_px / height_px` outside `[cos 15°, 1/cos 15°]` =
+     `[0.966, 1.035]` is the refusal `NotSideView { ratio }`.
+2. **The segments, always.** Per frame and segment, the marked length (in
+   pixels, times `s`) is compared with the lifter's length. A ratio outside
+   `[0.85, 1.15]` is the refusal `SegmentMismatch { key, segment, ratio }`.
+   A systematic yaw or pitch shortens some segments more than others, and
+   this check catches it.
+
+These thresholds are proposals and are not sourced (§5 OQ-B).
+
+#### 2.3.5 The method
+
+**Unknowns, 20 in all:**
+
+- `s`, `x₀`, `y₀`, `k_bar` and `bar_on_trunk`, shared by the five frames;
+- three angles per frame.
+
+`ρ` is not among them (§2.3.3).
+
+**Observations: 40 to 50.** That is four or five points per frame, each with
+two coordinates.
+
+**The solve is damped least squares,** the scheme of garust's own IK
+(`Chain::ik_dls`, which adds `λ²I` to the normal matrix). It runs over the
+five frames and the shared unknowns at once, and the damping is updated as
+in Moré 1978 (*The Levenberg–Marquardt algorithm: implementation and
+theory*).
+
+- **Residual:** each marked point against `image_of(squat_at(…))`, converted
+  to body-plane metres. The bar's residual is also divided by `k_bar`.
+- **Jacobian:** central finite differences, as `ik_dls` does (RFC-013 §3.3).
+  `Tree::fk` takes `&[f64]` at the pinned rev, so dual numbers are not an
+  option.
 - **Start:**
-  - `s`: the mean marked shank length over the lifter's shank;
-  - `ρ = 0` and `k_bar = 1`;
-  - per-frame angles: the marked segments' directions;
-  - `b = 0.05` m.
-- **Stop** when the step falls below 1e-10, or after 100 iterations.
-  Non-convergence is the refusal `FitDidNotConverge`, never a figure.
+  - `s` from the mean marked shank over the lifter's shank;
+  - `k_bar = 1` and `bar_on_trunk = HIGH_BAR`;
+  - the angles from the marked segments' directions.
+- **Stop** when the step falls below 1e-10 or after 100 iterations.
+- **The normal equations** are a 20×20 Cholesky in `fit.rs`, with its own
+  tests. `nalgebra` was rejected: a new dependency for one small solve.
 
-**No new dependency.** At 21 unknowns the normal equations are a 21×21
-solve, a small Cholesky in `fit.rs` with its own tests. **Rejected:**
-`nalgebra`, a new dependency for one small solve.
+**Identifiability.** `k_bar`, `bar_on_trunk` and `θ` separate only because
+the hip moves between frames:
 
-**Result, per key frame:**
+- One frame alone cannot split "a bar further along the trunk" from "a
+  larger push from `c`".
+- Five frames at different hip heights can.
+- A test checks this with every shoulder hidden (§6).
+
+**Result:**
 
 ```rust
 pub struct FittedFrame {
     pub key: KeyFrame,
     pub t_s: f64,
-    pub posture: Posture,            // SPEC-0045's, model metres
-    pub angles: Angles,              // α, φ, θ in degrees
-    /// RMS of this frame's point residuals, metres (AC5's "how far").
-    pub residual_m: f64,
-    /// The largest single point residual and which point it was.
-    pub worst: (Landmark, f64),
+    pub angles: Angles,
+    pub posture: Posture,
+    pub residual_m: f64,        // RMS of this frame's points (AC5)
+    pub worst: Worst,           // { landmark, residual_m }
 }
 
 pub struct Fit {
     pub frames: [FittedFrame; 5],
-    pub camera: Camera,              // s, origin, roll; and the yaw check, §2.3.3
-    pub bar_past_shoulder_m: f64,
+    pub m_per_px: f64,
+    pub origin_px: Pixel,
+    pub roll: Roll,             // Measured(deg) | AssumedLevel
+    pub bar_push: f64,          // k_bar
+    pub bar_on_trunk: f64,
 }
 ```
 
-#### 2.3.3 The camera angle (the 2026-11-13 question)
+#### 2.3.6 Refusals (AC6), in the order they are evaluated
 
-**Yaw is not estimated in v1; it is checked.** A camera turned off the side
-view shortens horizontal lengths by `cos ψ`. With known segment lengths, a
-yaw is in principle identifiable from how the segments shorten as they
-rotate. It is weakly identifiable, though, and its error trades against the
-marking error. A number fitted that way would look more certain than it is.
+They form one closed enum. The order is fixed, so every test is
+deterministic and each refusal names the first problem found.
 
-Instead, there are two checks, and either can refuse:
+| # | Refusal | When | Checked on |
+|---|---|---|---|
+| 1 | `OutOfOrder { key }` | the hip's image `y` does not go down Top→HalfDown→Bottom and up Bottom→HalfUp→TopAgain (image `y` grows downward; `ρ` applied first) | the marks, before the fit |
+| 2 | `NotSideView { ratio }` | §2.3.4 check 1 | the plate, before the fit |
+| 3 | `FitDidNotConverge` | 100 iterations without the step stopping | the fit |
+| 4 | `SegmentMismatch { key, segment, ratio }` | §2.3.4 check 2 | per frame, in key order |
+| 5 | `PoorFit { key, residual_m }` | RMS above 4 cm (OQ-B) | per frame, in key order |
+| 6 | `TrunkPastHorizontal { key, trunk_deg }` | a fitted `θ` outside `[−10°, 90°]` | per frame, in key order |
 
-1. **The plate, when marked.**
-   - Yaw shortens the plate's horizontal extent and not its vertical one, so
-     `cos ψ ≈ width_px / height_px`, whatever the distance.
-   - If `width/height < cos 15° ≈ 0.966`, the answer is the refusal
-     `NotSideView { from: Plate, ratio }`.
-   - The plate gives **no scale** for the body (§2.3.1: it sits ~0.8 m
-     nearer the camera).
-2. **The segments, always.** Per frame and segment, the marked length (pixels
-   × `s`) against the lifter's length. A ratio outside `[0.85, 1.15]` is the
-   refusal `SegmentMismatch { key, segment, ratio }`. Systematic yaw would
-   shorten the horizontal segments at the bottom; this check catches it
-   without claiming to measure it.
+Every variant is reachable from marks, and §6 builds each one through
+`analyse_video`. The exception is `FitDidNotConverge`. No valid input is
+known to reach it, and a refusal that only a forced cap reaches cannot claim
+otherwise. So its test drives `fit::fit_with(params)` (`pub(crate)`) with an
+iteration cap of 1, and §6 says so.
 
-The 15° and the ±15% are proposals (§5 OQ-B). Neither appears in R-0065, so
-both go to the owner.
+### 2.4 The frames in between (AC7): `video/fill.rs`
 
-#### 2.3.4 Refusals (AC6)
+The motion is filled in **angle space, never point space**, because points
+would stretch the segments.
 
-All refusals are one closed enum. Each one names its key frame where one
-applies. None comes with a figure.
+- `α(t)`, `φ(t)` and `θ(t)` are interpolated across the five key times by
+  monotone piecewise-cubic Hermite interpolation (Fritsch & Carlson 1980,
+  SIAM J. Numer. Anal. 17(2)). It never overshoots the key values; a plain
+  cubic spline would push the bottom deeper than the lifter went.
+- **The times sampled** are the union of `n` evenly spaced times from
+  `t(Top)` to `t(TopAgain)` and the five key times, sorted. So every key
+  frame is a frame, `marked: true`. `n` is `FrameCount`, default 61, so a
+  response holds at most 66 frames.
 
-```rust
-pub enum VideoRefusal {
-    /// The bar or hip does not go down then up through the five frames:
-    /// hip height must fall Top→HalfDown→Bottom and rise Bottom→HalfUp→TopAgain.
-    OutOfOrder { key: KeyFrame },
-    SegmentMismatch { key: KeyFrame, segment: ChainSegment, ratio: f64 },
-    NotSideView { from: ViewCheck, ratio: f64 },
-    /// A frame's RMS residual above 4 cm (OQ-B): the marks are not one body.
-    PoorFit { key: KeyFrame, residual_m: f64 },
-    FitDidNotConverge,
-    /// The model itself refuses the fitted posture (SPEC-0045's `Rejection`),
-    /// e.g. a trunk past horizontal.
-    Model { key: KeyFrame, rejection: Rejection },
-}
-```
+**Every frame carries:**
 
-Every variant is reachable through the public function. Each one has a test
-that builds marks to reach it (§6).
-
-### 2.4 The frames in between (AC7) — `video/fill.rs`
-
-The motion between key frames is filled in **angle space, never in point
-space**. Interpolating points would stretch the segments.
-
-- `α(t)`, `φ(t)` and `θ(t)` are each interpolated across the five key times
-  by **monotone piecewise-cubic Hermite interpolation** (Fritsch & Carlson
-  1980, *Monotone piecewise cubic interpolation*, SIAM J. Numer. Anal.).
-- It does not overshoot between key frames. A plain cubic spline would push
-  the bottom deeper than the lifter went.
-- Frames are sampled at `n` evenly spaced times from `t(Top)` to
-  `t(TopAgain)`. `n` is `FrameCount` (SPEC-0045, `2..=241`), default 61.
-- A sampled time that equals a key time is that key frame itself, `marked:
-  true`. Every other frame is `marked: false`.
-
-**Every frame** carries:
 - the posture;
-- SPEC-0045's `Mechanics`, through a new door, `analyse_observed`;
-- the **balance**: the horizontal distance in metres of the system centre of
-  mass (body plus bar) from the mid-foot line.
+- `Mechanics` through the new door below;
+- `balance_m`, the horizontal distance of the system's centre of mass (body
+  plus bar) from the mid-foot.
 
-A filled or marked frame **is not forced to balance**: the lifter's posture
-is what they did. A frame whose centre of mass is far off the mid-foot is
-reported with that distance, not corrected. A large distance, if it repeats,
-says the marks or the lengths are off.
+The lifter's posture is what they did, so it is never forced to balance. A
+large `balance_m` says the marks, the lengths or the roll are off.
 
-`analyse_observed` follows SPEC-0045's rule that the source carries its
-assumptions (`analysis.rs`: "When the R-0044 source lands it gets its own
-wrapper and its own door"):
+**The door.** SPEC-0045 rules that the source carries its assumptions:
 
 ```rust
-/// A posture fitted to marks, and the evidence that it was.
-pub struct Observed { posture: Posture, marked: bool }   // built only by `fill`
+/// A posture fitted to marks (`marked`) or filled between them. Built only
+/// by `fill`.
+pub struct Observed { posture: Posture, marked: bool }
 
 pub fn analyse_observed(body: &Body, p: &Observed) -> Result<Mechanics, KernelError>;
 ```
 
-Its assumptions replace `SolvedBaseline` and `JointsAdvanceTogether` with
-two new variants:
+Its source assumptions are:
 
-- `Assumption::FittedToMarks`: the posture is the lifter's marks fitted to
-  their lengths, with the model's foot.
-- `Assumption::FilledBetweenMarks`: only on filled frames.
+- `SinglePosture { at: Position::Observed }`, where `Position` gains
+  `Observed`;
+- `FittedToMarks`;
+- on filled frames, also `FilledBetweenMarks`;
+- `NearSideOnMidPlane` and `PinholeCentred`;
+- `CameraLevel` when no vertical was marked.
 
-`SagittalPlane`, `QuasiStatic`, `RigidSegments`, `RigidTrunkLumbar` and the
-table assumptions stay. `QuasiStatic` matters more here: a real rep
-accelerates, and the moments ignore it (R-0045 OQ-2).
+`FilledBetweenMarks` is not SPEC-0066's `InterpolatedMotion`.
+`InterpolatedMotion` says a motion was invented between a setting's two
+ends. `FilledBetweenMarks` says the motion is a lifter's observed one,
+interpolated between frames that were measured. Different claims get
+different words.
 
-### 2.5 The model's minimum (AC8; R-0065 OQ-5) — `video/least.rs`
+### 2.5 The model's minimum (AC8; R-0065 OQ-5): `video/least.rs`
 
-#### 2.5.1 Is it well defined? The answer for the architect
+#### 2.5.1 Well defined: the argument
 
-**There is no single least-demand posture. There is one per joint, and each
-is well defined.**
+**Depth.** The rep is indexed by the hip height `h`, the hip's `y` in model
+metres. It is measured, and it is what "the same depth" means.
 
-**Depth coordinate.** Index the rep by the **hip height** `h`: the hip's `y`
-in model metres. It is what "the same depth" means, it is measured, and it
-belongs to no convention. The key frames give `h` from standing down to the
-lifter's bottom.
+`range.rs` says to index a video comparison by knee flexion, but knee
+flexion belongs to the §2.6.6 convention. The lifter's own frames have no
+such convention, so `h` is used.
 
-**Degrees of freedom at one depth.**
-- Three angles move: `α`, `φ`, `θ`.
-- Two constraints hold them:
-  - the hip height, `shank·cos α + thigh·cos φ = h − ankle height`;
-  - balance, with the system centre of mass over the mid-foot.
-- So **one degree of freedom** is left. Take it as `α`, how far the knee
-  travels forward.
-- The other two quantities are outputs of that one choice:
-  - `θ`, the trunk lean, is solved by balance, as in SPEC-0045 §2.6.3;
-  - the bar's place over the foot follows, because the bar rides the trunk
-    at the lifter's fitted `b`.
+**One degree of freedom per depth.** Take the femur's angle `φ` as the free
+variable.
 
-R-0065 AC8 lists "trunk lean, knee travel and the bar's place over the foot"
-as what varies. They do vary, but **together**, as one curve. This spec asks
-the owner to note that in AC8's wording (§5 OQ-A); it changes no behaviour.
+- At a fixed `h`, `L_s·cos α + L_t·cos φ = h − ankle height` gives
+  `α = acos((h − ankle height − L_t·cos φ) / L_s)`, on the branch
+  `α ∈ [0, δ]`.
+- `δ` is the lifter's dorsiflexion: a knee further forward is out of their
+  reach. That bound is the lifter's own, from R-0059's input.
+- `θ` is then solved by balance (SPEC-0045 §2.6.3), and the bar sits at the
+  lifter's fitted `bar_on_trunk`.
 
-**One joint at one depth.** `M_j(h, α)` is continuous in `α` on the closed
-interval of `α` that balances, with `θ` between vertical and horizontal. If
-that interval is non-empty, its minimum exists (Weierstrass). If it is empty,
-the depth cannot be held in balance by this body at this load. That is
-SPEC-0045's `DoesNotBalance`, and the frame says so.
+So trunk lean, knee travel and the bar's place move **together**, as one
+curve. R-0065 AC8 lists them as if they varied apart (§5 OQ-A).
 
-**One joint over the rep.** In a quasi-static model each depth's posture is
-chosen independently: nothing couples one frame to the next. So the smallest
-possible peak over the rep is
+`α` is not used as the free variable, because at a fixed `h` it gives two
+branches of `φ`. The standing frame's femur even sits at `φ < 0`.
+
+**The admissible set** at `h` is the set of `φ` for which:
+
+- `α` lies in `[0, δ]`;
+- balance has a `θ` in `[0°, 90°]`.
+
+It is a closed set, but it may be several pieces. The balance function is
+monotone on the `φ ≥ 0` branch only while `tan α·|cot φ| < a/c`, which is
+about 1.07 under load: realistic, but not guaranteed. So the search covers
+every piece the scan finds.
+
+**What is minimised:** `|M_j(h, φ)|`. Moments are signed (SPEC-0066 §2.1.3),
+and a demand is a magnitude.
+
+- `|M_j|` is continuous on a closed, bounded set.
+- So if the set is non-empty, its minimum exists (Weierstrass).
+- If the set is empty, this body cannot hold that depth in balance at that
+  load, and the frame's `least` is `None` (§2.5.3).
+
+**Over the rep.** A quasi-static model couples no frame to the next, so the
+choices at each depth are independent, and
 
 ```text
-P*_j = max over h of ( min over α of M_j(h, α) )
+P*_j = max over h ( min over φ |M_j(h, φ)| )
 ```
 
-The minimum of the max over paths equals the max of the per-depth minima,
-because the choices are separable. The value `P*_j` is unique.
+is the least peak any balanced path through those depths can have. `P*_j`
+is unique.
 
-**Ties.** The `α` that attains the minimum may not be unique. The rule:
-- take the `α` closest to the lifter's own at that depth;
-- if still tied, take the smaller `α`.
+The minimum is **pointwise**: `φ*(h)` may jump from one local minimum to
+another between frames. So the least figure is not a movement anyone could
+perform continuously. The screen shows it frame by frame and says so (§2.7).
 
-So "the change" (§2.5.3) is always the smallest change from what the lifter
-did.
-
-**Why per joint.** Joints trade against each other. Leaning more lowers the
-knee and raises the hip and lumbar. Weighting them into one score would be a
-choice the model has no basis for, and R-0065 OQ-4 already said per joint
-only. Each joint therefore gets **its own minimum curve**, and the screen
-compares one joint at a time.
+**Ties.** The minimiser set is closed, and two values within 1e-9 N·m count
+as tied. Among tied values, take the `φ` closest to the lifter's own at that
+depth, then the smaller `φ`. One value remains, so the reported change is
+the smallest change from what the lifter did. `widest_at` ties go to the
+earlier frame.
 
 #### 2.5.2 Computation
 
-At each sampled frame's `h`:
+At each frame's `h`:
 
-1. Bracket the balancing `α` interval: scan 256 steps, then bisect each end
-   to 1e-9.
-2. Evaluate `M_j` on a 256-step grid inside it.
-3. Refine the best grid point with golden-section search to 1e-6 rad.
+1. Scan `φ` on 256 steps across the branch. **One kernel call per step gives
+   all four moments**, along with whether balance has a `θ` in range.
+2. Bisect each piece's ends to 1e-9 rad.
+3. Per joint, refine the best grid point with golden-section search to
+   1e-6 rad.
 
-`M_j` is smooth in `α`, being a few trigonometric terms, but it is not
-assumed unimodal. The grid finds the basin; golden section refines it. The
-stated assumption: no two local minima closer than one grid step. That is the
-same kind of claim as `SCAN_STEPS` in `range.rs`, and is held by orders of
-magnitude.
+`|M_j|` has a kink where `M_j` crosses zero, so it is not smooth there.
+Golden section needs only a bracketed minimum, and the grid supplies the
+bracket. The stated assumption is that no two local minima of `|M_j|` lie
+closer than one step. That is the same kind of claim as `SCAN_STEPS` in
+`range.rs`.
+
+**Cost.** 66 frames × (256 + about 4 × 30) ≈ 25,000 kernel calls. This is
+measured in 65-c against a target under 300 ms on the container.
 
 #### 2.5.3 What is reported (AC8)
 
 ```rust
 pub struct JointGap {
     pub joint: Joint,
-    pub lifter_peak: NewtonMetres,     // max over the frames of the lifter's |M_j|
-    pub least_peak: NewtonMetres,      // P*_j
-    pub gap: NewtonMetres,             // lifter − least, ≥ 0 up to tolerance
-    pub gap_pct: f64,                  // gap / lifter_peak
-    /// The frame where the lifter's M_j exceeds that depth's minimum the most.
-    pub widest_at: FrameIndex,
-    /// What the minimum changed there, relative to the lifter.
-    pub change: Change,
+    pub lifter_peak: NewtonMetres,       // max over frames of |M_j|
+    pub least_peak: Option<NewtonMetres>, // P*_j; None if some depth has no balanced posture
+    pub gap: Option<NewtonMetres>,       // lifter − least, signed
+    pub gap_pct: Option<f64>,
+    pub widest_at: Option<FrameIndex>,   // where |M_j| exceeds that depth's least the most
+    pub change: Option<Change>,          // least − lifter at widest_at
 }
 
-pub struct Change {
-    pub trunk_deg: f64,                // θ_least − θ_lifter, forward positive
-    pub knee_forward_cm: f64,          // knee x, least − lifter
-    pub bar_over_midfoot_cm: f64,      // bar x, least − lifter
-}
+pub struct Change { pub trunk_deg: f64, pub knee_forward_cm: f64, pub bar_over_midfoot_cm: f64 }
 ```
 
-`gap ≥ 0` holds up to the solver's tolerance, because the lifter's own `α` is
-inside the interval searched. The one exception: the lifter's frame does not
-balance, so their `α` is outside the interval. The gap is then still
-reported, and the frame's balance distance (§2.4) says why.
+**The gap can be negative.** The lifter's frames are never exactly
+balanced, so their posture is not in the admissible set, and a frame can sit
+below the least. When it does, the gap is reported with its sign, and the
+frame's `balance_m` says why. It is never clamped.
 
-**The minimum's postures.** For the game, the response also carries, for
-every frame and every joint, the least posture at that frame's depth: 4
-postures per frame. At 61 frames that is 244 postures, about 40 kB of JSON.
+**Least postures.** For the game, every frame carries `least: { hip, knee,
+ankle, lumbar }`, each an `Option<Posture>`. At 66 frames that is at most
+264 postures, about 45 kB of JSON.
 
-### 2.6 The endpoint (AC4 to AC8, AC13, AC14) — `api/biomech`
+### 2.6 The endpoint (AC4 to AC8, AC13, AC14): `api/biomech`
 
-`POST /biomech/squat/video`:
-- authenticated (`AuthenticatedUser`);
-- **stateless**;
-- **logs nothing from the body**, neither the marks nor the measurements:
-  - the existing tracing layer records method, path, status and latency
-    only;
-  - a test asserts that a request's points never appear in captured logs.
+**`POST /biomech/squat/video`.**
 
-**Request.** SPEC-0059's body (`height_m`, `mass_kg`, the optional
-`thigh_m`, `shank_m` and `trunk_m`, `dorsiflexion_deg`, `bar_kg`, `frames`),
-plus:
+- It is authenticated and stateless.
+- **It logs nothing from the body.** This is tested the way
+  `api/tests/biomech.rs` (`the_body_is_never_logged`) does: recognisable
+  numbers sent down the valid path, the `JsonRejection` path and the refusal
+  path, then absent from the captured tracing, with a positive-control
+  marker.
+
+**The request** is its own struct with `#[serde(deny_unknown_fields)]`. It
+repeats SPEC-0059's fields rather than flattening `RangeRequest`, because
+serde ignores `deny_unknown_fields` under `flatten`.
 
 ```json
 {
+  "height_m": 1.78, "mass_kg": 77.0, "thigh_m": null, "shank_m": null, "trunk_m": null,
+  "dorsiflexion_deg": 29.0, "bar_kg": 84.0, "frames": 61,
   "video": { "width_px": 1080, "height_px": 1920 },
+  "plate": { "width_px": 300, "height_px": 304 },
+  "vertical": { "from": [96, 200], "to": [98, 1500] },
   "key_frames": [
-    { "key": "top", "t_s": 0.40,
-      "ankle": [512, 1700], "knee": [540, 1480], "hip": [470, 1230],
-      "shoulder": null, "bar": [505, 760],
-      "plate": { "width_px": 300, "height_px": 305 } },
-    "… four more, in order …"
+    { "key": "top", "t_s": 0.40, "ankle": [512, 1700], "knee": [540, 1480],
+      "hip": [470, 1230], "shoulder": null, "bar": [505, 760] }
   ]
 }
 ```
 
-The field names name no file, URL or bytes. A test asserts that a request
-with any extra field (`video_bytes`, `uri`) is refused with `400`
-(`deny_unknown_fields`). That is AC2's server half.
+- An unknown field such as `video_bytes` or `uri` gets `400`. That is the
+  server's half of AC2.
+- An invalid field gets `400 validation` naming it, for example
+  `key_frames[2].hip`.
 
-**Validation.**
-- Each invalid field returns `400 validation` naming it, as SPEC-0059 does:
-  `key_frames[2].hip`, `video.width_px`, `key_frames` (fewer or more than
-  five, or out of order).
-- A well-formed request always returns `200`, with either `result` or
-  `refusal`. A refusal is an answer, not an error: the same pattern as
-  SPEC-0059's `end.rejected`.
-
-**Response:**
+**The response** is always `200` for a well-formed request, tagged like
+SPEC-0059's `end`:
 
 ```json
-{
-  "fit": { "m_per_px": 0.00094, "roll_deg": 1.2, "bar_past_shoulder_m": 0.04,
-           "frames": [ { "key": "top", "residual_m": 0.011, "worst": ["hip", 0.019] } ] },
-  "frames": [ { "t_s": 0.40, "marked": true, "posture": {…}, "mechanics": {…},
-                "balance_m": 0.012,
-                "least": { "hip": {…posture…}, "knee": {…}, "ankle": {…}, "lumbar": {…} } } ],
+{ "kind": "analysis",
+  "fit": { "m_per_px": 0.00094, "roll": { "measured_deg": 1.2 }, "bar_push": 1.27,
+           "bar_on_trunk": 0.97,
+           "frames": [ { "key": "top", "residual_m": 0.011,
+                         "worst": { "landmark": "hip", "residual_m": 0.019 } } ] },
+  "frames": [ { "t_s": 0.40, "marked": true, "posture": {}, "mechanics": {},
+                "balance_m": 0.012, "least": { "hip": {}, "knee": {}, "ankle": null, "lumbar": {} } } ],
   "gaps": [ { "joint": "knee", "lifter_peak": 182.0, "least_peak": 151.5, "gap": 30.5,
               "gap_pct": 0.168, "widest_at": 31,
               "change": { "trunk_deg": 6.5, "knee_forward_cm": -3.1, "bar_over_midfoot_cm": 0.4 } } ],
-  "table_lengths": ["trunk"],
-  "assumptions": [ … ]
-}
+  "table_lengths": ["trunk"], "assumptions": [] }
 ```
 
-or `{ "refusal": { "reason": "segment_mismatch", "key": "bottom", "segment": "thigh", "ratio": 1.22 } }`.
+A refusal looks like this:
 
-**Cost.** The fit is about 100 iterations of a 20×20 solve. The least search
-is 61 frames × 4 joints × about 300 evaluations, roughly 75k kernel calls.
-That needs measuring before 65-c merges. The target is under 300 ms on the
-container. If it is slower, the grid drops to 128.
+```json
+{ "kind": "refusal", "reason": "segment_mismatch", "key": "bottom", "segment": "thigh", "ratio": 1.22 }
+```
 
-### 2.7 The app (AC1 to AC3, AC9 to AC11) — `mobile/lib/src/features/squat_video/`
+### 2.7 The app (AC1 to AC3, AC9 to AC12): `mobile/lib/src/features/squat_video/`
 
-**Entry (AC1).** The squat check (`SquatCheck`, SPEC-0059) gains a
-*Compárate con tu video* action. Only a modelled exercise shows it: today,
-the squat.
+**Entry (AC1).** `SquatCheck` gains *Compárate con tu video*, for modelled
+exercises only. Today that is the squat.
 
-**Picking the video (AC2).** The lifter picks or records the video with
-**`image_picker`** (`pickVideo`, `ImageSource.gallery | camera`):
-- It is maintained by the Flutter team and works on Android, iOS and the web.
-  The web is the beta's surface.
-- On the web it yields an object URL: the bytes stay in the browser.
-- **Rejected:** `file_picker`, which is a wider API than needed, and on the
-  web it reads the file into memory as bytes. Those are bytes the app must
-  then be trusted not to send.
+**Two new dependencies**, each with the alternative it beat (§5 OQ-C):
 
-**Playback and frame stepping.** **`video_player`** (Flutter team):
-- `seekTo` for stepping, ±1/30 s per tap;
-- `value.size` for the frame size.
-- **Rejected:** `media_kit`, which ships native libraries (libmpv) for a
-  feature that only plays and seeks.
+- **`image_picker`** (`pickVideo`, gallery or camera), from the Flutter team,
+  for Android, iOS and the web. On the web it gives an object URL, so the
+  bytes stay in the browser.
+  - Rejected: `file_picker`, which on the web reads the file into memory as
+    bytes.
+- **`video_player`** (Flutter team), for playback and seeking.
+  - Rejected: `media_kit`, which ships libmpv just to play and seek.
+  - **Web risk:** an iPhone's HEVC video does not play in Chrome or Firefox.
+    The app detects the failed load and says *Este formato no se reproduce
+    en el navegador; grábalo en «Más compatible» o desde Android*. 65-d tests
+    that path with a fake controller.
 
-**Both are new dependencies.** They are named here as `project-specifics.md`
-and R-0065 §4 require, and need the owner's OK (§5 OQ-C).
+**Marking (AC3).**
 
-**Marking (AC3):**
-- A five-step guide, one key frame per step:
-  1. *Arriba*
-  2. *Bajando, a la mitad*
-  3. *Abajo*
-  4. *Subiendo, a la mitad*
-  5. *Arriba otra vez*
-- On each step, the lifter scrubs to the frame, then taps ankle, knee, hip,
-  shoulder (or *no se ve*) and bar, in that order.
-- Any point can be dragged afterwards.
-- *Opcional: el disco* marks the plate's left, right, top and bottom edges
-  once.
-- A progress row shows which key frames are still missing. *Enviar* stays
-  disabled until all five are complete.
-- Pixels are in the video's own frame: the tap is mapped from widget space
-  through the player's fitted box.
+- **Five steps,** one per key frame: *Arriba*, *Bajando, a la mitad*,
+  *Abajo*, *Subiendo, a la mitad*, *Arriba otra vez*.
+- **On each step** the lifter scrubs in 1/30 s steps (`video_player` gives
+  no frame rate, so this is a time step, not a frame), then taps ankle,
+  knee, hip, shoulder (or *no se ve*) and bar, in that order.
+- **Every point can be dragged** afterwards.
+- **Optional, once per video:** *El disco* (four edges) and *Un poste
+  vertical* (two taps).
+- **Submitting.** A progress row shows what is missing, and *Enviar* stays
+  disabled until all five frames are marked.
+- **Coordinates.** Taps map to video pixels through the player's fitted
+  box.
 
-**The request (AC2's client half).** The request is built from `Marks` only.
-A widget test captures the request through a fake client and asserts:
-- its JSON has exactly the specified keys;
-- no value is a path, a URI or a base64 string.
+**Request (AC2, the client's half).** The request is built from the marks
+only. A widget test captures it through a fake client and asserts:
 
-**The overlay (AC9).**
-- The video plays under a `CustomPaint` layer that draws the returned
-  frame's posture, scaled back through `fit.m_per_px`, the origin and the
-  roll.
-- Between returned frames the app interpolates **display only** (AC13): it
-  draws, it does not compute.
-- The readouts and moment bars are SPEC-0059's widgets, fed the current
-  frame's `mechanics`.
+- the keys are exactly the ones specified;
+- no value is a path, a URI or base64.
 
-**The game (AC10):**
-- A joint chip row selects a joint (*Cadera*, *Rodilla*, *Tobillo*,
-  *Lumbar*).
-- *Mínimo* toggles that joint's least posture over the lifter's, as a
-  second, outlined figure.
-- *Ir al mayor* seeks to `widest_at`.
-- The change reads as, for example: *Inclina el tronco 6,5° más · rodilla
-  3,1 cm atrás · barra 0,4 cm adelante*.
-- The numbers are the server's.
+**Overlay (AC9).**
 
-**Caveats (AC11).** SPEC-0059's caveat list, plus:
+- **The figure.** A `CustomPaint` over the video draws the frame's posture
+  mapped back through the fitted camera: `1/s`, the origin, the roll, and
+  `k_bar` for the bar.
+- **Between frames** the overlay is interpolated for display only (AC13).
+- **Readouts and moment bars** are SPEC-0059's.
+
+**The game (AC10).**
+
+- **Joint chips:** *Cadera*, *Rodilla*, *Tobillo*, *Lumbar*.
+- ***Mínimo*** draws that joint's least posture as an outlined second
+  figure, frame by frame, with the note *el mínimo se calcula cuadro por
+  cuadro; no es un movimiento continuo*. A frame without one reads *a esta
+  profundidad no hay postura en equilibrio*.
+- ***Ir al mayor*** seeks to `widest_at`.
+- **The change** reads, for example, *Inclina el tronco 6,5° más · rodilla
+  3,1 cm atrás · barra 0,4 cm adelante*. All its numbers are the server's.
+
+**Caveats (AC11).** SPEC-0059's, plus:
+
 - *Solo se midieron los 5 cuadros que marcaste; los demás se rellenan.*
-- per marked frame, *a N cm del ajuste* (`residual_m`);
+- per marked frame, *a N cm del ajuste*;
 - *De lado solo se ve el plano lateral: el ancho de pies y el ángulo del pie
   no se miden.*
 - *El pie es el del modelo, no el tuyo.*
+- *Supusimos el teléfono derecho*, only without a vertical.
 
-**No safety words (AC12).** The copy goes through the existing literal-string
-guard (R-0061 slice 1a) and the forbidden-word test of SPEC-0059 (AC6).
+**AC12.** The copy goes through the literal-string guard (R-0061 1a) and
+SPEC-0059's forbidden-word test.
 
 ### 2.8 Privacy (AC14)
 
-- R-0024's inventory gains a row: *squat video marks and body measurements:
-  processed, not stored, not logged*.
-- The video is not a row, because it never reaches the server.
-- This rides in 65-c's tracking commit as an edit to
-  `requirements/0024-privacy-and-health-data.md` §3. R-0024 is still a
-  Draft, so the change is an inventory fact, not an acceptance.
+R-0024's inventory (§3) gains one row: *squat video marks and body
+measurements: processed, not stored, not logged*. The video gets no row,
+because it never reaches the server. The row rides in 65-c's tracking
+commit. R-0024 stays Draft; the row is an inventory fact.
 
 ## 3. Code outline
 
 ```rust
 // core::biomech::video
 pub fn analyse_video(
-    body: &Body,
-    bar_kg: Option<LoadKg>,
-    ankle: Dorsiflexion,
-    marks: &Marks,
-    frames: FrameCount,
+    body: &Body, bar_kg: Option<LoadKg>, ankle: Dorsiflexion,
+    marks: &Marks, frames: FrameCount,
 ) -> Result<Result<VideoAnalysis, VideoRefusal>, KernelError> {
-    let fit = fit::fit(body, bar_kg, marks)?;          // Err(refusal) → Ok(Err)
-    let filled = fill::fill(body, &fit, frames);        // Vec<Observed>
-    let analysed = filled.iter().map(|o| frame(body, bar_kg, o)).collect::<Result<_, _>>()?;
-    let least = least::per_joint(body, bar_kg, ankle, &fit, &analysed)?;
-    Ok(Ok(VideoAnalysis { fit, frames: analysed, gaps: least.gaps, least: least.postures }))
+    let fit = match fit::fit(body, marks)? { Ok(f) => f, Err(r) => return Ok(Err(r)) };
+    let observed = fill::fill(body, &fit, frames);
+    let analysed: Vec<Frame> = observed.iter()
+        .map(|o| frame(body, bar_kg, o)).collect::<Result<_, _>>()?;
+    let least = least::per_joint(body, bar_kg, ankle, fit.bar_on_trunk, &analysed)?;
+    Ok(Ok(VideoAnalysis { fit, frames: analysed, least }))
 }
+
+// core::biomech::video::least — the pure search, tested on its own
+pub(crate) fn least_on(pieces: &[(f64, f64)], f: impl Fn(f64) -> f64, near: f64) -> Option<f64>;
 ```
 
-The outer `Result` is the kernel's cross-check, a bug that answers `500`. The
-inner one is the lifter's answer: either the analysis or a refusal. This is
-SPEC-0066's split between `ModelError::Kernel` and `Rejected`, with refusals
-specific to the video.
+The outer `Result` is the kernel's cross-check: a bug, answered with `500`.
+The inner one is the lifter's answer. This is SPEC-0066's split.
 
 ## 4. Non-goals
 
-- Automatic pose estimation (R-0044; ADR 0002 puts it on the phone, later).
-- The deadlift and the bench. They join when R-0062 and R-0063 give them
-  models, each with its own key frames.
-- Saving marks (R-0065 OQ-2: not in v1).
-- A front view, stance width, or a measured foot.
-- Accelerations: the model stays quasi-static.
-- Fitting a yaw. It is checked instead (§2.3.3).
-- Any test fixture drawn from a third-party video. The fixtures are synthetic
-  (§6), and a real-video check uses the owner's own video, of which only the
-  points are kept.
+- **Automatic pose.** That is R-0044, on the phone (ADR 0002).
+- **Deadlift and bench.** They wait for R-0062 and R-0063.
+- **Saving marks.** R-0065 OQ-2 keeps it out of v1.
+- **What a side view cannot give:** a front view, stance width, the lifter's
+  own foot.
+- **Accelerations.**
+- **Fitting yaw, pitch or roll.** Yaw and pitch are checked (§2.3.4); roll
+  is measured or assumed (§2.3.3).
+- **Fixtures from a third-party video.** The fixtures are synthetic (§6).
+  A real-video check uses the owner's own video and keeps only its points.
 
 ## 5. Open questions
 
-- **OQ-A. AC8's wording.**
-  - What is found: at one depth, trunk lean, knee travel and the bar's place
-    move together as one degree of freedom (§2.5.1). The minimum is per
-    joint, not one posture.
-  - Proposal: amend AC8 to "varying the knee's travel, with the trunk lean
-    and the bar's place that balance it", and "per joint, the posture at
-    each depth that asks the least of that joint". The behaviour is
-    unchanged.
-- **OQ-B. The thresholds.** Proposals; none is sourced, so each is stated on
-  screen as a model setting, not a fact:
-  - the side view within 15° (plate);
+- **OQ-A. AC8's wording.** Proposal: "varying the femur's angle, with the
+  knee's travel, the trunk lean and the bar's place that follow from the
+  depth and balance", and "per joint, the posture at each depth that asks
+  the least of that joint". No behaviour changes.
+- **OQ-B. The thresholds.** All are proposals, unsourced, and shown on
+  screen as model settings:
+  - the plate ratio within `[0.966, 1.035]` (15°);
   - segments within ±15%;
-  - a frame's RMS residual under 4 cm.
-  Tune them with the owner's own video once 65-d runs.
+  - a frame's RMS under 4 cm;
+  - the trunk within `[−10°, 90°]`.
+
+  They are tuned with the owner's own video once 65-d runs.
 - **OQ-C. Two mobile dependencies,** `image_picker` and `video_player`
-  (§2.7), with the alternatives they replace.
-- **OQ-D. Pitch.** A phone on the floor tilted up sees the plane at a
-  pitch, which is also a homography. The plate's aspect ratio does not
-  reveal pitch. The segment ratios and the residual catch a strong one.
-  Proposal: the marking guide says *teléfono a la altura de la cadera,
-  vertical*, and v1 fits no pitch.
+  (§2.7).
+- **OQ-D. The vertical.** Make the rack-post taps required, or keep them
+  optional with `CameraLevel` assumed? Proposal: optional, with the caveat
+  on screen. Almost every rack has a post in view, and the guide asks for
+  one.
 
 ## 6. Acceptance criteria
 
-Each maps to R-0065's AC. All fit and minimum tests use **synthetic marks**:
+**The oracle is a 3D pinhole written in the test**, independent of
+`image_of`:
 
-1. Take a posture solved by SPEC-0045 for a known body.
-2. Project it through a known camera (scale, origin, roll, and optionally a
-   yaw).
-3. Round it to whole pixels.
-4. Optionally add seeded noise.
+- Take a SPEC-0045 range posture for a known body.
+- Place its points in 3D: the near hip and knee 0.09 m off the mid-plane,
+  the shoulder 0.18 m, the plate's centre 0.8 m.
+- Put a camera at 2 m, 3 m and 5 m, with roll 0° and 4°, the principal
+  point at the frame's centre, and a 0.3 m vertical post 1 m behind the
+  lifter.
+- Project, round to pixels, and optionally add seeded ±3 px noise.
 
-The model must recover what was put in. This is the oracle.
+The fit's own map never generates its own test data.
 
-**Core (65-a, 65-b):**
-- [ ] **Fit, exact.** Noise-free marks recover the scale to 0.5%, the roll
-  to 0.1°, every angle to 0.2°, and `b` to 5 mm. Every frame's residual is
-  under 1 mm. (AC5)
-- [ ] **Fit, noisy.** With ±3 px uniform noise, it recovers within stated
-  bounds. The residuals are reported and are above zero. (AC5)
-- [ ] **Hidden shoulder.** All five shoulders `None`: the fit still recovers
-  `θ` from hip and bar. The shoulder hidden on one frame only: the same.
-  (§2.2)
-- [ ] **Every `VideoRefusal` variant is reached** by constructed marks:
-  - frames swapped (`OutOfOrder`);
-  - a thigh stretched by 25% (`SegmentMismatch`);
-  - a plate at 300×340 (`NotSideView`);
-  - one frame's points from another body (`PoorFit`);
-  - non-convergence, forced through a test-only iteration cap of 1;
-  - a trunk past horizontal (`Model`).
-  (AC6)
-- [ ] **Malformed marks rejected by `Marks::new`:** each validation rule of
-  §2.2, with one case per rule. (AC4)
+**Core, 65-a1 and 65-a2:**
+
+- [ ] `kernel::squat_at` equals `squat::pose` to 1e-12 m over a grid of
+  angles. `image_of` with `k = 1` is the motor similarity.
+- [ ] **Fit, exact data.** Noise-free marks recover, at every distance and
+  both rolls (with the vertical):
+  - `s` to 1%;
+  - the angles to 0.5°;
+  - `bar_on_trunk` to 0.02;
+  - each frame's residual within the near-side bound of §2.3.2.
+
+  (AC5)
+- [ ] **Fit, noisy.** With ±3 px noise the recovery stays within stated
+  bounds, and the residuals are reported and positive. (AC5)
+- [ ] **Roll unmeasured.** With a 4° roll and no vertical, the fit converges
+  under `CameraLevel` and the assumption is listed. The test asserts the
+  documented bias (θ off by about 4°), so the caveat is shown to matter.
+- [ ] **Hidden shoulder.** With every shoulder `None`, `θ`, `k_bar` and
+  `bar_on_trunk` are still recovered. The same holds with one shoulder
+  hidden.
+- [ ] **Every refusal through `analyse_video`, in §2.3.6's order:**
+  - frames swapped → `OutOfOrder`;
+  - plate 300×340 → `NotSideView`;
+  - thigh +25% → `SegmentMismatch`;
+  - one frame from another body → `PoorFit`;
+  - trunk past horizontal → `TrunkPastHorizontal`.
+
+  `FitDidNotConverge` is reached through `fit_with` with a cap of 1. When
+  two refusals apply, the earlier one wins. (AC6)
+- [ ] **Each `Marks::new` rule rejects its case.** (AC4)
+- [ ] The Cholesky solve passes its own tests: a known SPD system, and a
+  singular one, which is an `Err`.
+
+**Core, 65-b1 and 65-b2:**
+
 - [ ] **Fill.**
-  - The key frames come back exactly, `marked: true`.
-  - Filled angles never leave the range of their neighbouring key values
-    (monotone, no overshoot).
-  - Segment lengths are exact on every filled frame.
+  - Key frames are present and `marked: true`.
+  - Filled angles stay within their neighbours' range.
+  - Segment lengths are exact.
+  - Frame count is `n + 5` at most.
+
   (AC7)
-- [ ] **Moments match R-0045.** At a marked frame built from a SPEC-0045
-  range posture, `analyse_observed`'s moments equal `analyse_range`'s to
-  1e-9 N·m. Their assumptions differ exactly by `SolvedBaseline` and
-  `JointsAdvanceTogether` versus `FittedToMarks`. (AC15)
-- [ ] **No gap at the minimum.** Marks built from the hip's least posture at
-  every depth give a hip `gap` within 0.5 N·m of zero. (AC15)
-- [ ] **The minimum is a minimum.**
-  - For every joint and frame, a sampled `α` in the balancing interval never
-    gives a lower `M_j` than the reported least, beyond 1e-6 N·m.
-  - `least_peak ≤ lifter_peak` whenever every lifter frame balances.
-  (AC8)
-- [ ] **Ties go to the lifter's side.** A symmetric constructed `M_j` returns
-  the tied `α` closest to the lifter's. (§2.5.1)
+- [ ] **Moments match R-0045.** `analyse_observed` on a range posture
+  matches `analyse_range` to 1e-9 N·m. The assumptions differ exactly in
+  the source set (§2.4). (AC15)
+- [ ] **No gap at the minimum.** `least::per_joint` over frames that are
+  themselves each depth's least posture for joint `j` gives `gap_j` within
+  0.5 N·m of zero. (AC15)
+- [ ] **The minimum is a minimum.** No sampled admissible `φ` beats the
+  reported least by more than 1e-6 N·m, for every joint and frame. (AC8)
+- [ ] **Search unit tests.** `least_on` over constructed functions:
+  - two pieces, where the minimum lies in the second;
+  - a symmetric tie, which picks the side nearer `near`;
+  - an empty set, which gives `None`.
+- [ ] A depth with no balanced posture gives `least: None` and a `None`
+  `least_peak`.
 
-**API (65-c):**
-- [ ] A valid request returns `200 result`.
-- [ ] Each invalid field returns `400` naming it.
-- [ ] No session returns `401`.
-- [ ] An unknown field (`video_bytes`) returns `400`. (AC2, AC4, AC15)
-- [ ] A refusal is a `200` with `refusal`, one test per reason. (AC6)
-- [ ] **Nothing logged.** Captured tracing output for a request contains none
-  of its coordinates or measurements. (AC14)
-- [ ] **Cost.** A 61-frame request answers within the target on the CI
-  container; measured and recorded in the PR.
+**API, 65-c:**
 
-**App (65-d, 65-e):**
-- [ ] Marking a point; dragging it; *no se ve* for the shoulder; *Enviar*
-  disabled until five frames are complete. (AC3)
-- [ ] The captured request has exactly the specified keys, and no path, URI
-  or base64. (AC2)
-- [ ] The overlay is drawn at the returned frame's mapped points (golden).
-  (AC9)
-- [ ] *Mínimo* draws the selected joint's least posture.
-- [ ] *Ir al mayor* seeks to `widest_at`.
-- [ ] The change text is built from the response's numbers. (AC10)
-- [ ] The caveats from §2.7 are present.
-- [ ] No forbidden word on the screen. (AC11, AC12)
-- [ ] A refusal's message names the key frame and the reason. (AC6)
-- [ ] The e2e is owned by the `qa` agent. (AC15)
+- [ ] **Validation.** A valid request answers `200 analysis`. Each invalid
+  field answers `400` naming it. No session answers `401`. `video_bytes`
+  answers `400`. (AC2, AC4, AC15)
+- [ ] **Refusals.** Each refusal answers `200 refusal`. (AC6)
+- [ ] **Nothing logged,** on all three paths, with a positive control.
+  (AC14)
+- [ ] **Cost.** A 61-frame request is measured against the 300 ms target,
+  and the number goes in the PR.
+
+**App, 65-d and 65-e:**
+
+- [ ] **Marking.** Taps, drags and *no se ve* work. *Enviar* stays disabled
+  until all five frames are marked. A video that fails to load shows the
+  format message. (AC3)
+- [ ] **The request** has exactly the specified keys, and no path, URI or
+  base64. (AC2)
+- [ ] **The overlay** sits at the mapped points (golden test), and the bar
+  is drawn with `k_bar`. (AC9)
+- [ ] **The game.** *Mínimo* draws that joint's least posture. *Ir al
+  mayor* seeks. The change is built from the response. A frame with no
+  least shows its note. (AC10)
+- [ ] **Text.** Every caveat is shown, and no forbidden word appears.
+  (AC11, AC12)
+- [ ] **Refusals.** A refusal's message names the frame and the reason.
+  (AC6)
+- [ ] **E2E.** The `qa` agent owns the end-to-end test. (AC15)
 
 ### Slices
 
-Each slice is its own PR, tests first.
+Each slice is its own PR, with its tests written first.
 
 | Slice | What | Size |
 |---|---|---|
-| **65-a** | `video::marks` and `video::fit`: types, validation, LM fit, the refusals, the synthetic-marks oracle | ~450 |
-| **65-b** | `video::fill`, `analyse_observed` and the two assumptions, `video::least`, `analyse_video` | ~450 |
-| **65-c** | `POST /biomech/squat/video`, validation, no-log test, cost measured; R-0024 inventory row | ~300 |
-| **65-d** | app: the entry, picking (new deps), the player, the five-step marking, the request | ~500 |
-| **65-e** | app: the overlay, readouts, the game, caveats, refusals; qa e2e; tracking | ~450 |
+| **65-a1** | `squat.rs` bar parameter; `kernel::squat_at`, `image_of`; `video::marks`; the Cholesky | ~350 |
+| **65-a2** | `video::fit`: LM, roll from the vertical, the refusals, the 3D-pinhole oracle | ~450 |
+| **65-b1** | `Position::Observed`, the new assumptions, `analyse_observed`, `video::fill` | ~300 |
+| **65-b2** | `video::least`, `least_on`, `analyse_video` | ~400 |
+| **65-c** | the endpoint, validation, no-log, cost; the R-0024 inventory row | ~300 |
+| **65-d** | app: entry, picking, player, marking, request | ~500 |
+| **65-e** | app: overlay, readouts, game, caveats, refusals; qa e2e; tracking | ~450 |
 
 ## 7. Decision log
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
-| 2026-12-17 | The camera's yaw is checked (plate, segment ratios), not fitted. | Weakly identifiable from five frames, and it trades against marking error. A fitted number would overstate certainty. Settles R-0065's 2026-11-13 note. |
-| 2026-12-17 | The minimum is per joint and per depth: `P*_j = max_h min_α M_j`. One free variable (knee travel) per depth, with trunk and bar following from balance. | Quasi-static frames are independent, so the min–max separates. Joints trade, and R-0065 OQ-4 keeps them apart. Answers OQ-5. |
-| 2026-12-17 | Synthetic marks from SPEC-0045 postures are the oracle. No fixture comes from a third-party video. | A known input checks the fit. A stranger's video has an unknown load, body and camera, and is not ours to copy. Owner pointed to a public side-view short as a reference for what such a video looks like. |
-| 2026-12-17 | The figure fitted is the kernel's garust tree, and the camera is a garust motor plus a projection. The scale is fitted per video. | Owner: the scale depends on how near or far the video is, and the projections are geometric algebra. A plane parallel to the image is a similarity under a pinhole, so one fitted scale per video is exact. |
-| 2026-12-17 | The plate is used for its aspect ratio only, never as a ruler. | It sits ~0.8 m nearer the camera than the body's plane, so it images ~30% larger at 3 m. |
-| 2026-12-17 | The shoulder may be hidden. Ankle, knee, hip and bar are required. | The reference video's camera sits on the bar's axis, so the plate hides the shoulder and the bar is the plate's centre. |
+| 2026-12-17 | The figure fitted is the kernel's garust tree by angle, and the image map is a garust motor with a pinhole push off the plane. Both live in `kernel.rs`. The scale is fitted per video. | Owner: the scale depends on how near or far the video is, and the projections are geometric algebra. Under a pinhole, a plane parallel to the image is a similarity. ADR 0001 keeps garust behind `kernel.rs`. |
+| 2026-12-17 | Roll is measured from a marked vertical, or assumed level and stated as such. It is never fitted. | Architect: with the ankle pinned and no floor mark, roll is not identifiable, yet it rotates gravity. |
+| 2026-12-17 | The plate is used for its aspect ratio only, checked both ways. The bar mark is pushed from the principal point by a fitted `k_bar`. | The plate sits about 0.8 m nearer, so it images about 30% larger. Yaw narrows it and pitch flattens it. |
+| 2026-12-17 | The minimum is per joint, per depth, over the femur's angle, of the moment's magnitude: `P*_j = max_h min_φ |M_j|`. It is pointwise, may be empty, and the gap is signed. | Quasi-static frames are independent, so the min–max separates. `α` has two branches at a fixed depth. Moments are signed. The lifter's frames are not exactly balanced. Answers R-0065 OQ-5 (architect review). |
+| 2026-12-17 | Synthetic marks from an independent 3D pinhole are the oracle. No fixture comes from a third-party video. | A known input checks the fit without being circular. A stranger's video has an unknown load, body and camera, and is not ours to copy. |
+| 2026-12-17 | The shoulder may be hidden; ankle, knee, hip and bar are required. | The reference video's camera sits on the bar's axis. |
 
 ## Changelog
 
-- 2026-12-17 — created (Draft) by the main session; to the architect.
+- 2026-12-17: created (Draft) by the main session.
+- 2026-12-17: revision 2. The architect's review (REJECT, six blocking
+  findings) is applied:
+  - roll is measured or assumed, not fitted;
+  - `k_bar` pushes from the principal point;
+  - the minimum is over `φ`, of `|M_j|`, with the dorsiflexion bound;
+  - the bar's place on the trunk becomes a `squat.rs` parameter;
+  - forward kinematics and the camera live in `kernel.rs`;
+  - the should-fixes on dual numbers, the plate check, key frames in the
+    sampling, the signed gap, the refusal order, the door's `Position`, the
+    oracles, the API's serde and the slicing.
