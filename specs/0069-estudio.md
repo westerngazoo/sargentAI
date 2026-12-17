@@ -72,7 +72,7 @@ and `mobile/`, with its own `Cargo.lock` and a copy of the backend's
 | `letras.rs` | Text as glyph outlines from the embedded fonts. |
 | `reparto.rs` | The layout of `fbf/docs/estudio/README.md`, in canvas px (AC21). |
 | `cuadro.rs` | `cuadro`: composes a frame (AC3, AC22). |
-| `toque.rs` | Hit-testing (AC4). |
+| `toque.rs` | Hit-testing (AC4): what a tap hits, the figure picked by colour (69-g2a). |
 | `tokens.rs` | The copied brand tokens and their origin commit (R-0069 OQ-2). |
 | `textos.rs` | Every Spanish string on screen. |
 | `guion.rs` | The reel script, `grabar` and `eventos.json` (AC23). |
@@ -121,6 +121,7 @@ pub struct Estado {
     pub tiempo_subida: Option<f64>,    // seconds, measured (R-0069 OQ-7)
     pub tarjeta: Option<motoreel_humano::Grupo>, // the open card's group (69-f2b1; 69-g2's `tocado`)
     pub hoja: bool,                    // «Cómo se calcula» is open (69-f2b2)
+    pub tocado: bool,                  // a card has opened once: the pill's second text (69-g2a)
     // 69-h: `aros`, the reel's touch rings, pruned after 0.15 s.
 }
 pub struct Lugar {
@@ -180,6 +181,43 @@ calcula». It opens in any layer, in the app only (a reel carries the same
 text as its caption instead). One sheet at a time: opening the sheet closes
 the card, opening a card closes the sheet. A layer change leaves the sheet
 as it is.
+
+**The touch (69-g2a).** `Accion::Tocar { x_px, y_px }` is a tap on the
+app's canvas (1080 × 2215 px); the host tells a tap from a drag, which
+stays `Girar`. `toque::blanco(&Estado, t, x_px, y_px)` names what the tap
+hits, top down, and `aplicar` turns it into the action that thing has:
+
+1. the open sheet: its close button → `Hoja(false)`; anywhere else on it,
+   nothing (the sheet takes the tap);
+2. the open card: its close button → `Elegir(None)`; anywhere else on it,
+   nothing;
+3. a served board row → `Elegir(Some(g))`, `g` the group its joint's
+   moment colours (§2.7: the hip's row, the glúteo; the knee's, the
+   cuádriceps);
+4. the scale and provenance line → `Hoja(true)`;
+5. a muscle group of the figure → `Elegir(Some(g))`;
+6. nothing → `Elegir(None)`.
+
+So a muscle or a row opens a card only in the app's `Musculo` (`Elegir`'s
+rule); on `Piel` and `RayosX`, and in a reel, a tap on the figure does
+nothing (owner, 2026-12-17). Opening a card sets `tocado`, and the pill
+says «el color no es activación» from then on (§2.11a). A tap during a
+layer's sweep, or before an answer, hits no figure.
+
+**Picking the figure.** motoreel's primitives carry no part ids, and
+`motoreel-humano` colours groups only through `Capas::enciende`'s three
+slots, so the figure is picked by colour (the colour-ID picking of
+off-screen selection buffers): the same scene, camera, placement and
+finish as the frame at `t`, drawn with a `Carne` of flat one-tone codes —
+an unlit muscle black, the three lit groups red at 1/3, 2/3 and 1 (their
+`enciende` levels), the bone, the skin and the bar each their own — and
+`Fondo::Sombra(0)`. Four passes cover the twelve groups
+(`Grupo::TODOS.chunks(3)`). The geometry is the same in every pass, so the
+topmost filled path under the tap (nonzero winding, the rule motoreel fills
+with) is the same surface in each; its colour in pass *i* says whether it
+is one of that pass's groups, and which. A surface black in every pass, or
+bone, skin or bar, is no group. Four scene evaluations per tap, none per
+frame. *Owner, 2026-12-17 («1 color»).*
 
 `girar` while the skin starts to open accumulates into `giro_pendiente`
 (wrapped, so it stays finite), and so does `vista_inicial`'s jump; the drawn
@@ -962,9 +1000,18 @@ Each slice is one PR of 100–400 lines, tests first.
   `escena`, the held camera of §2.10. *Tests:* the blink strip (AC8); the
   pelvis order at 35°, 55°, 125° (AC9); the animation instants and the
   held camera (AC7). AC6 (the touched outline) joins 69-g2.
-- [ ] **69-g2. Touch.** *Tests:* hit-tests inside and outside each group,
-  on rows and controls; the label at the centroid with its 2 px guide,
-  ≥ 34 pt from the edge (AC4, AC5).
+- [ ] **69-g2a. Touch to action.** `Accion::Tocar`, `toque.rs` (§2.4's
+  touch and picking), `Estado::tocado` and the pill's second text; the
+  bridge's `Tocar` and a click on the preview's canvas. *Tests:* a tap at a
+  point inside each visible group picks it, at several azimuths and depths,
+  and a tap off the figure picks none (AC4); every row, both close buttons
+  and the legend; the layer and reel rules; the pill after the first card;
+  the bridge's adversarial JSON.
+- [ ] **69-g2b. The touched group drawn.** It keeps its colour, a 3 px
+  `monito-blanco` outline traced from its pick pass, the others 25 % toward
+  the shadow; its label at the centroid with its 2 px guide, ≥ 34 pt from
+  the edge (AC5); outline and label follow the camera over a full turn
+  without blinking (AC6).
 - [ ] **69-h. Reel mode and script (one figure).** *Tests:* reel and app
   primitives equal above 1460 px and no app piece below (AC22); a script
   recorded twice gives equal bytes, its `eventos.json` and its caption equal
@@ -1028,6 +1075,7 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
 | 2026-12-10 | 69-p2: the preview's panel wears the brand's roles with the crate's own faces (Saira 400, Saira Condensed 800), no new font file; the copies are committed in `vista-previa/fuentes/` and tested byte-identical to `assets/fonts/`; the panel keeps 260 px and only its buttons' size changes. | Owner, 2026-12-10, accepting the 69-p2 outline's recommendations (Q1 a, Q2 a). |
 | 2026-12-16 | 69-f2b splits into 69-f2b1 (the card) and 69-f2b2 (the «Cómo se calcula» sheet). The card opens through `Accion::Elegir(Option<Grupo>)` on `Estado::tarjeta`, only in the app's `Musculo`; the preview picks it before touch exists; 69-g2 maps a touch to the same action. The calf's and the upper body's card texts are corrected to what the squat serves. OpenStax 11.6 is quoted for `fisico` on the rectus femoris. Built with it, for the owner's review in the PR: the preview's `<select>` (not twelve buttons); 4 pt after the unit (the mockup's letter spacing); the qualifier on its own line after a four-digit number; the upper body's sentence for the pectoral, trapecio and antebrazo and a new abdomen sentence (both approved by the owner the same day: «Sí, a las dos cosas que preguntaste»). | Owner, 2026-12-16: «Q1 a, split en dos, lee OpenStax para el recto femoral». One piece was about 1,000 lines; the card's texts are `fisico`'s and can go first, the sheet's sentences wait for their OK. |
 | 2026-12-16 | 69-f2b2: the «Cómo se calcula» sheet as outlined, with the squat's twelve sentences as proposed. | Owner, 2026-12-16, relayed: «Sí, a las dos cosas que preguntaste» (Q3, the sentences). |
+| 2026-12-17 | 69-g2 splits into 69-g2a (touch to action) and 69-g2b (the touched group drawn); the figure is picked by colour through `Capas::enciende`, four passes per tap, without changing motoreel; a tap on the figure on `Piel` or `RayosX` does nothing. | Owner, 2026-12-17: «1 color, 2 sí, 3 nada» (to: picking by colour with the current API, or ids in motoreel; split in two; a tap outside `Musculo`). |
 
 ## Changelog
 
@@ -1136,3 +1184,5 @@ exercise, SPEC-0066's 66-d/66-e) and 69-k (which waits for motoreel's
   unit, an empty measures paragraph dropped, the load's sentence in `textos`,
   the assembled text scanned for clinical words, `SUPUESTOS` kept whole by a
   compile-time witness; 69-f2b2 done.
+- 2026-12-17 — §2.4's touch and picking, `tocado`; 69-g2 split into 69-g2a
+  and 69-g2b (owner, 2026-12-17).
