@@ -15,25 +15,25 @@ use crate::tokens;
 pub(crate) const MEDIA_BARRA_M: f64 = 1.1;
 pub(crate) const RADIO_BARRA_M: f64 = 0.016;
 
-/// The scene's objects in the contract's order, drawn in `capas`.
+/// The scene's objects in the contract's order, drawn in `capas` with
+/// `ropa` and `carne` (the toy's, [`ropa`] and [`carne`], or `toque`'s pick
+/// codes).
 pub(crate) fn objetos(
     s: &Sagital,
     capa: Capa,
     capas: Capas,
     con: Vec<Object>,
+    (ropa, carne): (&Ropa, &Carne),
 ) -> Result<Vec<Object>, ErrorFigura> {
-    let (ropa, carne) = (ropa(), carne());
     // The x-ray side has no ink hulls (glass over a hull doubles the edges).
     let mut v = match capa {
         Capa::RayosX => Vec::new(),
-        Capa::Piel | Capa::Musculo => {
-            contornos(&ropa, s, capas.piel).map_err(ErrorFigura::Malla)?
-        }
+        Capa::Piel | Capa::Musculo => contornos(ropa, s, capas.piel).map_err(ErrorFigura::Malla)?,
     };
     if !v.is_empty() {
         v.push(Object::edges(Vec::new()));
     }
-    v.extend(figura_en(&ropa, &carne, s, capas, con).map_err(ErrorFigura::Malla)?);
+    v.extend(figura_en(ropa, carne, s, capas, con).map_err(ErrorFigura::Malla)?);
     Ok(v)
 }
 
@@ -87,12 +87,12 @@ fn rampa(tonos: [Rgb; 3], capa: Layer) -> Material {
         .with_layer(capa)
 }
 
-fn uno(tono: Rgb, capa: Layer) -> Material {
+pub(crate) fn uno(tono: Rgb, capa: Layer) -> Material {
     rampa([tono; 3], capa)
 }
 
 /// The skin's materials (fbf's blue toy, `tres_d/materiales.rs`).
-fn ropa() -> Ropa {
+pub(crate) fn ropa() -> Ropa {
     Ropa {
         piel: rampa(tokens::PIEL, Layer::Skin),
         short: rampa(tokens::SHORT, Layer::Skin),
@@ -103,7 +103,7 @@ fn ropa() -> Ropa {
 }
 
 /// What is under the skin (fbf's `humano_capas::carne`).
-fn carne() -> Carne {
+pub(crate) fn carne() -> Carne {
     let musculo = rampa(tokens::MUSCULO, Layer::Skin);
     Carne {
         musculo,

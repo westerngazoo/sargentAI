@@ -45,6 +45,7 @@ fn valor(error: &ErrorAccion) -> String {
         | ErrorAccion::Giro(x)
         | ErrorAccion::Instante(x) => x.to_string(),
         ErrorAccion::EjercicioDesconocido(id) => id.clone(),
+        ErrorAccion::Toque(x, y) => format!("({x}, {y})"),
     }
 }
 
@@ -58,6 +59,9 @@ fn mismo_error(a: &ErrorAccion, b: &ErrorAccion) -> bool {
         | (ErrorAccion::Giro(x), ErrorAccion::Giro(y))
         | (ErrorAccion::Instante(x), ErrorAccion::Instante(y)) => x.to_bits() == y.to_bits(),
         (ErrorAccion::EjercicioDesconocido(x), ErrorAccion::EjercicioDesconocido(y)) => x == y,
+        (ErrorAccion::Toque(x0, y0), ErrorAccion::Toque(x1, y1)) => {
+            x0.to_bits() == x1.to_bits() && y0.to_bits() == y1.to_bits()
+        }
         _ => false,
     }
 }
