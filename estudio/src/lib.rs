@@ -23,6 +23,7 @@ pub mod tarjeta;
 pub mod tempo;
 pub mod textos;
 pub mod tokens;
+pub mod toque;
 pub mod transicion;
 
 pub use accion::{aplicar, Accion, Efecto, ErrorAccion};

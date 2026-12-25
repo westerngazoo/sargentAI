@@ -5,15 +5,15 @@
 //! Its objects are `montaje`'s.
 
 use motoreel::{
-    Faceted, Fill, Finish, Glass, Glow, Light, Look, Paint, Prim2, Pt2, Scene, Style, Subpath,
-    Sweep, XRay,
+    Camera, Faceted, Fill, Finish, Glass, Glow, Light, Look, Paint, Prim2, Pt2, Scene, Style,
+    Subpath, Sweep, XRay,
 };
-use motoreel_humano::Capas;
+use motoreel_humano::{Capas, Carne, Fondo, Grupo, Ropa, Sagital};
 
 use crate::ajuste::{ajuste, ErrorFigura};
 use crate::colocacion::colocacion;
 use crate::estado::{Capa, Estado};
-use crate::montaje::{barra, objetos};
+use crate::montaje::{self, barra, objetos};
 use crate::respuesta::Rango;
 use crate::transicion::{self, Dibujo};
 use crate::{camara, pose, reparto, tempo, tokens};
@@ -22,20 +22,49 @@ use crate::{camara, pose, reparto, tempo, tokens};
 /// `VELA`, y turned up).
 const LUZ: [f64; 3] = [-0.6, 0.6, 0.52];
 
-/// The figure for `estado` at `t`, as [`transicion::dibujo`] says: one look,
-/// or the x-ray sweep with its line. No answer, a rejected one, a frame not
-/// served, or a muscle layer without a scale draws nothing.
-///
-/// # Errors
-///
-/// [`ErrorFigura`] when the served body or pose cannot be drawn (AC12).
-pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura> {
+/// One frame's scene, before its look: the posed figure, the camera, and
+/// where the orbit's centre goes (image units).
+struct Toma<'a> {
+    rango: &'a Rango,
+    indice: usize,
+    figura: Sagital,
+    camara: Camera,
+    en: Pt2,
+}
+
+impl Toma<'_> {
+    /// The scene of this take in `capa`, drawn in `capas` with `ropa` and
+    /// `carne`.
+    fn escena(
+        &self,
+        capa: Capa,
+        capas: Capas,
+        (ropa, carne): (&Ropa, &Carne),
+    ) -> Result<Scene, ErrorFigura> {
+        let mut scene = Scene::new(1.0);
+        scene.view = reparto::VISTA;
+        scene.camera = self.camara;
+        for o in objetos(
+            &self.figura,
+            capa,
+            capas,
+            barra(self.rango, self.indice),
+            (ropa, carne),
+        )? {
+            scene.add(o);
+        }
+        Ok(scene)
+    }
+}
+
+/// The take for `estado` at `t`: `None` without an answer or a frame drawn
+/// at `t`.
+fn toma(estado: &Estado, t: f64) -> Result<Option<Toma<'_>>, ErrorFigura> {
     let Some(respuesta) = estado.lugar.vigente.as_deref() else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
-    let (Some(indice), Some(dibujo)) = (tempo::cuadro_en(estado, t), transicion::dibujo(estado, t))
-    else {
-        return Ok(Vec::new());
+    let Some(indice) = tempo::cuadro_en(estado, t) else {
+        return Ok(None);
     };
     let rango = &respuesta.rango;
     let azimut = tempo::azimut_en(estado, t);
@@ -53,15 +82,34 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
         .colocada
         .clone()
         .unwrap_or_else(|| colocacion(rango))?;
-    let escena = |capa: Capa, capas: Capas| -> Result<Scene, ErrorFigura> {
-        let mut scene = Scene::new(1.0);
-        scene.view = reparto::VISTA;
-        scene.camera = camara::camara(centro, azimut, colocada.px_por_m);
-        for o in objetos(&figura, capa, capas, barra(rango, indice))? {
-            scene.add(o);
-        }
-        Ok(scene)
+    // The centre projects to the view's origin; it goes where its height
+    // puts it above the floor.
+    let (x, y) = colocada.centro_px(centro);
+    Ok(Some(Toma {
+        rango,
+        indice,
+        figura,
+        camara: camara::camara(centro, azimut, colocada.px_por_m),
+        en: reparto::unidades(x, y),
+    }))
+}
+
+/// The figure for `estado` at `t`, as [`transicion::dibujo`] says: one look,
+/// or the x-ray sweep with its line. No answer, a rejected one, a frame not
+/// served, or a muscle layer without a scale draws nothing.
+///
+/// # Errors
+///
+/// [`ErrorFigura`] when the served body or pose cannot be drawn (AC12).
+pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura> {
+    let Some(dibujo) = transicion::dibujo(estado, t) else {
+        return Ok(Vec::new());
     };
+    let Some(toma) = toma(estado, t)? else {
+        return Ok(Vec::new());
+    };
+    let (ropa, carne) = (montaje::ropa(), montaje::carne());
+    let materiales = (&ropa, &carne);
     let (facetas, rayos) = (facetas(), rayos());
     let acabado = |capa: Capa| -> &dyn Finish {
         match capa {
@@ -69,14 +117,11 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
             Capa::Piel | Capa::Musculo => &facetas,
         }
     };
-    // The centre projects to the view's origin; it goes where its height
-    // puts it above the floor.
-    let (x, y) = colocada.centro_px(centro);
-    let en = reparto::unidades(x, y);
     Ok(match dibujo {
         Dibujo::Uno { capa, capas } => mover(
-            escena(capa, capas)?.eval_with(0.0, &mirar(acabado(capa))),
-            en,
+            toma.escena(capa, capas, materiales)?
+                .eval_with(0.0, &mirar(acabado(capa))),
+            toma.en,
         ),
         Dibujo::Barrido {
             x_px,
@@ -89,7 +134,7 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
             // (`xray.rs`), so the halves can overlap at the line: the x-ray
             // side goes first and the opaque side paints over it.
             let linea = Pt2 {
-                x: reparto::unidades(x_px, 0.0).x - en.x,
+                x: reparto::unidades(x_px, 0.0).x - toma.en.x,
                 y: 0.0,
             };
             let mut lados = [
@@ -101,13 +146,54 @@ pub(crate) fn figura(estado: &Estado, t: f64) -> Result<Vec<Prim2>, ErrorFigura>
             }
             let mut prims = Vec::new();
             for ((capa, capas), sweep) in &lados {
-                prims.extend(escena(*capa, *capas)?.eval_with(0.0, &mirar(sweep)));
+                prims.extend(
+                    toma.escena(*capa, *capas, materiales)?
+                        .eval_with(0.0, &mirar(sweep)),
+                );
             }
-            let mut prims = mover(prims, en);
+            let mut prims = mover(prims, toma.en);
             prims.extend(linea_barrido(x_px));
             prims
         }
     })
+}
+
+/// The muscle layer's figure at `t` as [`figura`] draws it (the same take,
+/// camera, finish and layers), but with `enciende` lit over a `Fondo::Sombra(0)`
+/// and in `ropa` and `carne`: `toque`'s pick passes. `None` where the frame draws no muscle layer whole (another
+/// layer, the x-ray sweep, no answer or frame).
+///
+/// # Errors
+///
+/// As [`figura`].
+pub(crate) fn pasada(
+    estado: &Estado,
+    t: f64,
+    enciende: [Option<(Grupo, f64)>; 3],
+    materiales: (&Ropa, &Carne),
+) -> Result<Option<Vec<Prim2>>, ErrorFigura> {
+    let Some(Dibujo::Uno {
+        capa: Capa::Musculo,
+        capas: dibujadas,
+    }) = transicion::dibujo(estado, t)
+    else {
+        return Ok(None);
+    };
+    let Some(toma) = toma(estado, t)? else {
+        return Ok(None);
+    };
+    // The frame's layers, the skin's opening included: a tap during it
+    // lands on the skin.
+    let capas = Capas {
+        enciende,
+        fondo: Fondo::Sombra(0.0),
+        ..dibujadas
+    };
+    Ok(Some(mover(
+        toma.escena(Capa::Musculo, capas, materiales)?
+            .eval_with(0.0, &mirar(&facetas())),
+        toma.en,
+    )))
 }
 
 /// `izq` left of the vertical line through `linea` (image units), `der`

@@ -10,6 +10,7 @@ use motoreel_humano::Grupo;
 use crate::colocacion::colocacion;
 use crate::estado::{Cambio, Capa, Cuerpo, Estado, Ficha, Lugar, Modo, Motivo};
 use crate::respuesta::Respuesta;
+use crate::toque::{self, Blanco};
 use crate::{camara, limites, tempo};
 
 /// What the lifter, the host or a reel script does.
@@ -28,6 +29,14 @@ pub enum Accion {
     /// Opens or closes «Cómo se calcula» (SPEC-0069 §2.4): in any layer, in
     /// the app only; opening it closes the card.
     Hoja(bool),
+    /// A tap at canvas px (`toque::blanco`, SPEC-0069 §2.4): it does what
+    /// the thing it hits does. Refused when not finite.
+    Tocar {
+        /// From the canvas's left, px.
+        x_px: f64,
+        /// From the canvas's top, px.
+        y_px: f64,
+    },
     /// Plays the repetition from the current depth.
     Reproducir,
     /// Stops at the depth reached.
@@ -96,6 +105,9 @@ pub enum ErrorAccion {
     /// An exercise the Estudio does not draw.
     #[error("ejercicio desconocido: {0}")]
     EjercicioDesconocido(String),
+    /// A tap that is not at a finite point.
+    #[error("toque no finito: ({0}, {1})")]
+    Toque(f64, f64),
 }
 
 /// Applies `accion` at `ahora` (seconds) to `estado`.
@@ -138,6 +150,16 @@ pub fn aplicar(
             if nuevo.capa == Capa::Musculo && nuevo.modo == Modo::App {
                 nuevo.tarjeta = Some(grupo);
                 nuevo.hoja = false;
+                nuevo.tocado = true;
+            }
+        }
+        Accion::Tocar { x_px, y_px } => {
+            if !(x_px.is_finite() && y_px.is_finite()) {
+                return Err(ErrorAccion::Toque(x_px, y_px));
+            }
+            // One level deep: `accion_de` never returns `Tocar`.
+            if let Some(a) = accion_de(toque::blanco(estado, ahora, x_px, y_px)) {
+                return aplicar(estado, a, ahora);
             }
         }
         Accion::Hoja(false) => nuevo.hoja = false,
@@ -275,6 +297,7 @@ impl Estado {
             tiempo_subida: None,
             tarjeta: None,
             hoja: false,
+            tocado: false,
             ultima_ficha: 0,
         };
         let efecto = estado.pedir();
@@ -306,5 +329,19 @@ fn carga_valida(ejercicio: &str, kg: f64) -> Result<f64, ErrorAccion> {
         Ok(kg)
     } else {
         Err(ErrorAccion::Carga(kg))
+    }
+}
+
+/// The action a tap's hit has (§2.4); `None` where the tap is taken and
+/// nothing changes. Never [`Accion::Tocar`], so a tap applies at most one
+/// further action. Which actions change the state is theirs to rule (a card
+/// opens only in the app's `Musculo`).
+fn accion_de(b: Blanco) -> Option<Accion> {
+    match b {
+        Blanco::CerrarHoja => Some(Accion::Hoja(false)),
+        Blanco::EnHoja | Blanco::EnTarjeta => None,
+        Blanco::CerrarTarjeta | Blanco::Nada => Some(Accion::Elegir(None)),
+        Blanco::Fila(g) | Blanco::Grupo(g) => Some(Accion::Elegir(Some(g))),
+        Blanco::Leyenda => Some(Accion::Hoja(true)),
     }
 }

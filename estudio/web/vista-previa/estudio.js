@@ -140,24 +140,47 @@ deslizador.addEventListener('input', () => enviar({ Profundidad: Number(deslizad
 botonReproducir.addEventListener('click', () => enviar(estudio?.reproduciendo() ? 'Pausar' : 'Reproducir'));
 document.getElementById('vista-inicial').addEventListener('click', () => enviar('VistaInicial'));
 
-// Drag to turn: the canvas's on-screen width is one full turn. Each move
-// sends the turn since the last one, so the Estudio sums the deltas.
+// Drag to turn, tap to touch (SPEC-0069 §2.4: the host tells them apart).
+// A drag starts once the pointer has moved `UMBRAL` CSS px; from then on the
+// canvas's on-screen width is one full turn, each move sending the turn
+// since the last one. A release before that is a tap, at canvas px.
+const UMBRAL = 6;
+let inicioX = null;
+let inicioY = null;
 let ultimoX = null;
+let arrastra = false;
 lienzo.addEventListener('pointerdown', (e) => {
+  inicioX = e.clientX;
+  inicioY = e.clientY;
   ultimoX = e.clientX;
+  arrastra = false;
   lienzo.setPointerCapture(e.pointerId);
 });
 lienzo.addEventListener('pointermove', (e) => {
   if (ultimoX === null) return;
+  if (!arrastra && Math.hypot(e.clientX - inicioX, e.clientY - inicioY) < UMBRAL) return;
+  arrastra = true;
   const dx = e.clientX - ultimoX;
   ultimoX = e.clientX;
   if (dx !== 0) enviar({ Girar: (dx / lienzo.getBoundingClientRect().width) * 2 * Math.PI });
 });
-const soltar = () => {
+// The picker and the sheet's button follow what a tap opened or closed.
+function sincronizar() {
+  tarjeta.value = estudio.tarjeta() ?? '';
+  botonHoja.setAttribute('aria-pressed', String(estudio.hoja()));
+}
+lienzo.addEventListener('pointerup', (e) => {
+  const toque = ultimoX !== null && !arrastra;
   ultimoX = null;
-};
-lienzo.addEventListener('pointerup', soltar);
-lienzo.addEventListener('pointercancel', soltar);
+  if (!toque) return;
+  const r = lienzo.getBoundingClientRect();
+  const x_px = ((e.clientX - r.left) / r.width) * lienzo.width;
+  const y_px = ((e.clientY - r.top) / r.height) * lienzo.height;
+  if (enviar({ Tocar: { x_px, y_px } })) sincronizar();
+});
+lienzo.addEventListener('pointercancel', () => {
+  ultimoX = null;
+});
 
 try {
   await init();
