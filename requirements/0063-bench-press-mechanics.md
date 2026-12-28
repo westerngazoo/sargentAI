@@ -101,7 +101,8 @@ when merging, and SPEC-0063 details them.*
 
 - **OQ-1: Shoulder width.** Winter's Table 4.1 gives no biacromial breadth.
   Options: a measurement (extend R-0058), or another published table such as
-  ANSUR II, cited with its population. It sets every grip-width answer.
+  ANSUR II, cited with its population. It sets every grip-width answer, so
+  it must be decided before SPEC-0063 is accepted.
   *Proposal:* a body measure, `shoulder_width`, that the lifter can give. Its
   default is Winter's Figure 4.1 shoulder breadth, 0.259 H, which the code
   already cites. That breadth is not the distance between the shoulder joint
@@ -116,7 +117,8 @@ when merging, and SPEC-0063 details them.*
 - **OQ-3:** The elbow-flare convention along the range: fixed angle, or solved
   from a stated rule?
   *Proposal:* a setting, the upper arm's angle from the trunk with the bar on
-  the chest, and one stated rule from there to lockout.
+  the chest, and a rule from there
+  to lockout that SPEC-0063 must still name. That part stays open.
 - **OQ-4:** Where the bar touches the chest, and its path to lockout
   (straight, or the J-curve coaching texts describe). This needs a citation.
   *Proposal:* the touch point is a setting whose default SPEC-0063 cites, and
@@ -132,4 +134,4 @@ when merging, and SPEC-0063 details them.*
 ## Changelog
 
 - _2026-10-23 — created (Draft)._
-- _2026-12-27 — Accepted by the owner on 2026-12-17; §5 gains a proposal per question._
+- _2026-12-27 — Accepted by the owner on 2026-12-17; §5 gains a proposal per question. OQ-1 said it had to be decided before acceptance; the owner accepted without it, so it now must be decided before SPEC-0063 is accepted._
