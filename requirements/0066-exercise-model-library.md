@@ -148,6 +148,11 @@ reel's own numbers are never copied in.
      the first two-joint upper-body chain.
   Then the remaining free-weight and cable exercises, and the deadlift and
   bench through R-0062 and R-0063. *Answered 2026-11-21:* the proposal; the first five are those of SPEC-0066 (curl, triceps pushdown, lat pulldown, 45° leg press, hack squat).
+  *Reordered 2026-12-17 (owner):* after the curl and the pushdown come the
+  overhead press, the barbell row and the hanging leg raise (SPEC-0066
+  §2.7.1), then the pulldown, the leg press and the hack squat. The bench is
+  R-0063. The crunch is not in the list: it needs a trunk that bends, and this
+  kernel's trunk is one rigid segment.
 - **OQ-2. Machine geometry.** Generic defaults for each machine (pulley
   heights, rail angles, cam profiles) need a source: measured on real
   machines, taken from manufacturers' published dimensions, or chosen and
@@ -173,9 +178,11 @@ reel's own numbers are never copied in.
 | 2026-11-21 | Start with five exercises, with tests. | Owner, 2026-11-21: "vamos iniciando con algunos 5 ejercicios, agrega pruebas". SPEC-0066 proposes dumbbell curl, triceps pushdown, lat pulldown, 45° leg press and hack squat, after the squat moves onto the kernel. |
 | 2026-11-21 | Accepted, with the proposals as the answers to the open questions. | Owner: "acepta 0066 y 0067". |
 | 2026-11-21 | AC4: balance is solved only where a reported joint's moment depends on it. | Owner, SPEC-0066 OQ-C. A standing curl's elbow and shoulder moments are the arm's and its load's, whatever the rest of the body does. |
+| 2026-12-17 | The overhead press, the barbell row and the leg raise go ahead of the pulldown and the machines. | Owner: «1 sí», to the proposed list. They are the exercises of the reels. |
 
 ## Changelog
 
 - 2026-11-21 — created (Draft).
 - 2026-11-21 — Accepted by the owner; open questions answered with the proposals.
 - 2026-11-21 — AC4 amended (SPEC-0066 OQ-C, owner).
+- 2026-12-27 — OQ-1 reordered (owner, 2026-12-17).

@@ -658,6 +658,145 @@ it as `Assumption::FootGeometryConvention`.
   model must agree with it.
 - **Friction**: `phase: up` minus `phase: down` equals `2μN`, by hand.
 
+### 2.7.1 The reels' three exercises (slices 66-g to 66-i, amendment of 2026-12-27)
+
+The owner put three exercises of the reels ahead of the pulldown and the
+machines (2026-12-17): the standing barbell press, the bent-over barbell row
+and the hanging leg raise. (`66-f` is taken: it is the generic *La cuenta*,
+§2.4.) The reels are prior art for the conventions below, never a source of
+numbers (ADR 0001 §5).
+
+**What the three share.**
+- The lifter faces `+x`. The bar's path is stated **relative to the
+  shoulder, in world axes**, so the arms' geometry does not depend on the
+  angle balance solves for.
+- **Balance is solved** (R-0066 AC4): each reports a joint whose moment
+  depends on it. `Σ m·x` over the support is `A + B·sin θ` or
+  `A + B·sin θ + C·cos θ` in the one unknown angle, so the solve is closed
+  form. Its coefficients are measured off the model by probes, as
+  `upright_lean` does (SPEC-0045 §3), never re-derived from the fractions.
+- **Shoulder and elbow moments are one arm's** (`OneArm`, as §2.5), with
+  half the bar. The lumbar, hip and knee moments are the whole body's: both
+  arms, both legs, the whole bar. The tree carries both arms as two branches
+  on the thorax and reports one. garust's `joint_torque` already leaves a
+  sibling branch out of a joint's moment, and a test pins it here.
+- **`clearance_not_modelled`**: nothing checks the bar against the face, the
+  legs or the floor.
+- L5/S1 is placed by SPEC-0045 §2.5 and the result carries
+  `RigidTrunkLumbar`. Every model nudges L5/S1 (±0.03 m) and the segment
+  centres (±0.02 m) as the squat does, plus the placement named below.
+- An unmet reach or balance is `Reason::OutOfReach { frame }` or
+  `Reason::DoesNotBalance { frame }`: `rejected` at frame 0, `stopped` after.
+  Measured lengths and pairs of settings can reach the first, so both ends
+  are tested.
+
+**Overhead press (`overhead_press`, *Press militar*, free weight, 66-g).**
+- **The elbow sits under the bar and its moment is not reported.** In a real
+  press the elbow opens to the side and the forearm stays about plumb. A
+  planar arm of full length would put the elbow behind the bar at the start
+  and give an elbow moment of the wrong sign. So the forearm hangs plumb from
+  the grip, and the upper arm is drawn as its side-view projection, which may
+  look shorter than it is. The bar then has no sagittal lever about the elbow
+  by construction, and the triceps' lever is in the frontal plane and depends
+  on grip width: that is R-0063's 3D model. The result says so
+  (`elbow_under_bar`). A posture whose elbow would be farther from the
+  shoulder than the upper arm is long is `OutOfReach`.
+- **Body:** a straight body, knees, hips and trunk in line, leaning from the
+  ankle by the solved `θ` until the whole system is over the mid-foot
+  (`StraightBodyUpright`, the squat's upright).
+- **Bar path**, sampled by its length: from `(bar_ahead_m, bar_up_m)`, plumb
+  up to the height of the top of the head, then straight to over the shoulder
+  at 0.98 of the arm's reach (`upper_arm + L_fh`). The top of the head is
+  `H` minus the shoulder's height, both from Figure 4.1, so it adds no
+  constant. A start already above it has no plumb part.
+- **Parameters:** `bar_ahead_m` (motion, 0.06..=0.16, default 0.12, ahead of
+  the shoulder); `bar_up_m` (motion, 0.05..=0.20, default 0.08, above it);
+  `bar_kg` (load, 0..=300, default 40).
+- **Reported:** shoulder and lumbar. **Nudged:** also the bar ahead of the
+  shoulder (±0.02 m), the posture held.
+- **Oracles** (75 kg, 1.75 m, 40 kg):
+  - at the start the shoulder's lever is the bar's 0.12 m:
+    `−9.81·0.12·(20 + 1.2 + 0.45 + 0.436·2.1) = −26.56 N·m`, flexors;
+  - bar over the shoulder: the shoulder moment is 0;
+  - along the plumb part the shoulder moment does not change;
+  - the lumbar moment for a plumb body (`tree_at`): the bar's
+    `40·9.81·0.12 = 47.09 N·m` plus the arms' term by hand.
+
+**Bent-over barbell row (`barbell_row`, *Remo con barra*, free weight, 66-h).**
+- **Posture:** the trunk is held at `trunk_lean_deg` from vertical and the
+  knee at `knee_flexion_deg`. The shank's angle is solved in every frame so
+  the system stays over the mid-foot, and the hips drift back or forward with
+  it. Of the solve's two roots the model takes the one nearer vertical; the
+  other lays the shank past horizontal.
+- **Bar path**, relative to the shoulder, straight: from hanging plumb below
+  it at 0.98 of reach to the touch point, `touch_fraction` of the trunk's
+  length up from the hip and `touch_depth_m` off the trunk's line, on the
+  belly's side.
+- **The arms are in the plane** (`arms_in_plane`): the elbow comes from the
+  two-link solve with `l1 = upper_arm` and `l2 = L_fh`, on the back's side
+  (hint `−x̂ + ŷ`, which names a side at every allowed lean, 90° included). An
+  elbow flared to the side is not modelled. This slice adds the two-link
+  wrapper to `kernel.rs`, with the reach checked first (§2.6); 66-d reuses it.
+- **Parameters:** `trunk_lean_deg` (motion, 30..=90, default 60);
+  `knee_flexion_deg` (motion, 0..=45, default 20); `touch_fraction` (motion,
+  0.20..=0.60, default 0.35); `touch_depth_m` (motion, 0.08..=0.18, default
+  0.12); `bar_kg` (load, 0..=300, default 40). The touch point's defaults are
+  illustrative.
+- **Reported:** shoulder, elbow, lumbar and hip. The tree is rooted at the
+  hip, so the hip's side is `Proximal`, as the squat's. **Nudged:** also the
+  grip along the hand (±0.02 m).
+- **Oracles:**
+  - bar hanging plumb: its term in the shoulder moment is 0, and at the top
+    it is `20·9.81` times the horizontal gap between grip and shoulder, read
+    off the touch point by hand;
+  - forearm plumb (`tree_at`): the elbow moment is 0;
+  - trunk horizontal: the lumbar and the hip moments as hand sums;
+  - signs: hip and lumbar positive (extensors, erectors), shoulder positive
+    at the top (extensors).
+
+**Hanging leg raise (`hanging_leg_raise`, *Elevación de piernas colgado*,
+free weight: the body's own segments, 66-i).**
+- **Posture:** hanging from the bar, arms, trunk and head in one rigid line
+  that swings about the grip by the solved `φ` until the whole body's centre
+  of mass is under the grip. The thigh moves from `thigh_start_deg` to
+  `thigh_end_deg` from hanging, measured against the vertical, so the hip's
+  moment does not depend on `φ` and the lumbar's does.
+- **`knees`:** `straight` (the shank on the thigh's line) or `shank_plumb`
+  (the shank hangs, so the knee bends as the thigh rises).
+- **The foot** is square to the shank, its mass at the mid-foot,
+  `ANKLE_BEHIND_MID_FOOT` of its length ahead of the ankle
+  (`FootGeometryConvention`, §2.7, which arrives here).
+- **Parameters:** `thigh_start_deg < thigh_end_deg` (motion, 0..=30 and
+  60..=120, defaults 0 and 90); `knees` (motion, default `straight`). No
+  load: a weight at the ankles is a later slice.
+- **Reported:** hip, knee and lumbar, both legs together, and the bar's
+  reaction, because the body is supported. `root_reaction` and the range's
+  `reactions` arrive here; 66-d reuses them. The tree is rooted at the grip:
+  the hip and the knee are `Anatomical`, and L5/S1 is `Proximal`. The result
+  carries `FixedRoot { at: grip }`. **Nudged:** as the shared rule, the
+  foot's mass included.
+- **Oracles** (75 kg, 1.75 m):
+  - thighs level, knees straight: the hip's moment is
+    `−2·9.81·(7.5·0.1856 + 3.4875·0.6152 + 1.0875·0.8593) = −87.7 N·m`,
+    flexors; with the shank plumb it is −67.3 N·m;
+  - the knee is positive when straight (extensors), and its lumbar is
+    negative (abdominals);
+  - the reaction is `75·9.81 = 735.75 N`, straight up, with zero moment about
+    the grip, which is what balance means here.
+
+**Wire.** Additive only: new `Assumption` values (`elbow_under_bar`,
+`arms_in_plane`, `clearance_not_modelled`, `foot_geometry_convention`),
+`Root::Grip`, two `Reason`s and `reactions`. None enters the plan
+(`in_plan_as` stays `None`) until SPEC-0067's screen opens it, and the
+Estudio stays squat-only (R-0069).
+
+**Checked before writing** (2026-12-27): a throwaway prototype outside the
+repo solved the default postures and most single parameters at both ends for the
+standard body. The balance residual was below 1e-12 and the signs were those
+above. The press's start with `bar_ahead_m = 0.16` and `bar_up_m = 0.05`
+together is out of reach. Its numbers are not expected values: the oracles
+are hand arithmetic.
+
 ### 2.8 Slicing
 
 | Slice | Content | Depends on | Size (est.) |
@@ -670,6 +809,14 @@ it as `Assumption::FootGeometryConvention`.
 | **66-c** | `dumbbell_curl`, `triceps_pushdown`, their oracles and sign tests | 66-b1 | ~350 |
 | **66-d** | `lat_pulldown`: two-link motion, reach check, L5/S1, reactions, oracles | 66-c | ~350 |
 | **66-e** | `leg_press_45`, `hack_squat`: rail frame, leg solve, platform force, friction, oracles | 66-b1 | ~450 |
+| **66-g** | `overhead_press`: balanced straight body, bar path, two arm branches, oracles | 66-c | ~400 |
+| **66-h** | `barbell_row`: shank solve, the two-link wrapper with its reach check, oracles | 66-g | ~450 |
+| **66-i** | `hanging_leg_raise`: grip root, swing solve, `root_reaction`, oracles | 66-g | ~400 |
+
+**Order** (owner, 2026-12-17): 66-g, 66-h, 66-i, then 66-d and 66-e. `66-f` is
+the generic *La cuenta* (§2.4). Where §2.6, §2.7 or §3 say a piece arrives with 66-d or
+66-e, it arrives with the first slice that uses it: the two-link wrapper in
+66-h, `root_reaction` and the foot convention in 66-i.
 
 Every slice is a PR with tests first (red), the architect's review and the
 owner's merge. The mobile side (the app accepting new `physics` ids, the
@@ -698,6 +845,9 @@ backend/crates/core/src/exercise/
   arm.rs (the shared arm), curl.rs, pushdown.rs                               [66-c]
   pulldown.rs                                                                 [66-d]
   guided.rs (rail frame, leg solve, platform force), leg_press.rs, hack_squat.rs [66-e]
+  overhead_press.rs                                                           [66-g]
+  barbell_row.rs                                                              [66-h]
+  hanging_leg_raise.rs                                                        [66-i]
 backend/crates/api/src/exercise_models/  handlers.rs (+ list row), request.rs [66-b2]
 backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [66-a2]
 ```
@@ -730,6 +880,11 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
   Proposal: yes. It fixes a real error for every non-constant load, not only
   fitAI's. *Answered 2026-11-21 (owner):* yes; the fix is garust BUG PM-20 (project "Goose Garust library", sprint "sprint doc").
 
+- **OQ-E. The press without its elbow (owner).** §2.7.1 does not report the
+  press's elbow, because its lever is in the frontal plane. Proposal: accept,
+  and let R-0063's 3D arms bring it later. The alternative, a planar elbow,
+  gives a number of the wrong sign at the start.
+
 ## 6. Acceptance criteria (this spec)
 
 - **66-0:** garust's existing tests unchanged and green; the cable agreement
@@ -746,7 +901,7 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
   `400`/`401`/`404`, a `stopped` and a `rejected` end; the squat through the
   new endpoint equal to the old within 1e-9 N·m; the plan still emitting
   `"squat"`.
-- **66-c to 66-e:** per exercise, the oracles of §2.5–2.7, every
+- **66-c to 66-e, 66-g to 66-i:** per exercise, the oracles of §2.5–2.7.1, every
   (exercise, joint) sign pair, the AC5 cross-check on every test posture and
   at the largest load, each parameter at both ends of its range, one out of
   range rejected, and the default posture's golden values.
@@ -764,9 +919,12 @@ backend/crates/api/src/biomech/lever.rs   body_nm from the kernel              [
 | 2026-11-21 | The plan keeps `"squat"` as the squat's `physics` value; new ids reach the plan only with SPEC-0067. | Installed app builds must not lose the squat's *Física* button, nor gain buttons that open nothing. |
 | 2026-11-21 | The five first exercises: dumbbell curl, triceps pushdown, lat pulldown, 45° leg press, hack squat. | Owner asked for five. They cover free weight, cable and guided rail, from one joint to three. |
 | 2026-11-21 | Accepted. OQ-C: AC4 amended. OQ-D: the garust fix goes ahead as PM-20. | Owner. |
+| 2026-12-17 | The overhead press, the barbell row and the leg raise enter the library, ahead of 66-d and 66-e. | Owner: «1 sí», to the proposal of those three exercises and R-0063 for the bench. |
+| 2026-12-27 | The leg raise is the hanging one; the press is standing. | The reels' variants. A lying raise or a seated press is a later entry. |
 
 ## 8. Changelog
 
+- 2026-12-27 — §2.7.1 added (slices 66-g, 66-h, 66-i) with their order, criteria and OQ-E. Proposed; the owner accepts it by merging.
 - 2026-11-21 — created (Draft).
 - 2026-11-21 — revision 2: the architect's REJECT applied (§9).
 - 2026-11-21 — revision 3: the architect's ACCEPT WITH CHANGES applied (§10).
