@@ -688,7 +688,8 @@ numbers (ADR 0001 §5).
 - **Uncertainty.** Each model names its nudged placements. The posture and
   the solved angle are held, every combination of signs is walked (the
   squat's corners), and the uncertainty is the largest change. Segment
-  centres that are Winter's table values are not nudged, as in §2.5.
+  centres that are Winter's table values are not nudged on their own, as in
+  §2.5; the pelvis and thorax centres follow the nudged L5/S1, as in the squat.
 - **The bar's path is linear in distance** (new assumption
   `interpolated_bar_path`). `work_j` is `m·g·h` over the bar's rise for the
   press and the row, and `None` for the leg raise.
@@ -704,7 +705,7 @@ numbers (ADR 0001 §5).
 - **The elbow sits under the bar and its moment is not reported.** In a real
   press the elbow opens to the side. A planar model cannot open it, so a
   full-length arm forced into the plane has an elbow lever that is an
-  artefact: from the bar alone it goes from −6 to +40 N·m per arm with the
+  artefact: from the bar alone it goes from −6 to +52 N·m per arm with the
   start point and the height (40 kg, standard body). So the forearm hangs
   plumb from the grip, and the upper arm is its side-view projection, which
   may look shorter than it is. The bar then has no sagittal lever about the
