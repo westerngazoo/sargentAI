@@ -1,6 +1,6 @@
 # R-0063 — Bench press mechanics on the 3D garust kernel
 
-- **Status:** Draft
+- **Status:** Accepted (owner, 2026-12-17)
 - **Milestone:** M6 (the lift model)
 - **Owner:** see [`project-specifics.md`](../project-specifics.md)
 - **Created:** 2026-10-23
@@ -95,24 +95,43 @@ cannot express. That gap is why the bench was struck from R-0045 on
 
 ## 5. Open questions
 
+*The owner accepted the requirement on 2026-12-17 without answering these. The
+proposals below are Claude's (2026-12-27). The owner confirms or changes them
+when merging, and SPEC-0063 details them.*
+
 - **OQ-1: Shoulder width.** Winter's Table 4.1 gives no biacromial breadth.
   Options: a measurement (extend R-0058), or another published table such as
-  ANSUR II, cited with its population. This must be decided before
-  acceptance: it sets every grip-width answer.
+  ANSUR II, cited with its population. It sets every grip-width answer, so
+  it must be decided before SPEC-0063 is accepted.
+  *Proposal:* a body measure, `shoulder_width`, that the lifter can give. Its
+  default is Winter's Figure 4.1 shoulder breadth, 0.259 H, which the code
+  already cites. That breadth is not the distance between the shoulder joint
+  centres (0.453 m at 1.75 m is probably too wide), so SPEC-0063 must check it
+  against a second published source before using it, and state the difference
+  as an uncertainty.
 - **OQ-2:** How many degrees of freedom at the shoulder: two (flexion,
   abduction) or three, with rotation? And how is the redundancy resolved,
   since a bar path and grip do not fix the elbow's height alone?
+  *Proposal:* three (a ball joint). The hand's position leaves one freedom,
+  the elbow turning about the shoulder–hand line, and the flare angle fixes it.
 - **OQ-3:** The elbow-flare convention along the range: fixed angle, or solved
   from a stated rule?
+  *Proposal:* a setting, the upper arm's angle from the trunk with the bar on
+  the chest, and a rule from there
+  to lockout that SPEC-0063 must still name. That part stays open.
 - **OQ-4:** Where the bar touches the chest, and its path to lockout
   (straight, or the J-curve coaching texts describe). This needs a citation.
+  *Proposal:* the touch point is a setting whose default SPEC-0063 cites, and
+  the path is a straight line in the first version, stated as an assumption.
 
 ## 6. Decision log
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
 | 2026-10-23 | The bench returns as its own requirement, in 3D on the garust kernel | ADR 0001. The 2026-09-12 strike (R-0045) was for want of elbow and shoulder joints and a frontal plane; a garust tree has both. |
+| 2026-12-17 | Accepted. | Owner: «1 sí», to the proposal to accept R-0063 for the bench. §5's open questions carry proposals still to be confirmed. |
 
 ## Changelog
 
 - _2026-10-23 — created (Draft)._
+- _2026-12-27 — Accepted by the owner on 2026-12-17; §5 gains a proposal per question. OQ-1 said it had to be decided before acceptance; the owner accepted without it, so it now must be decided before SPEC-0063 is accepted._
